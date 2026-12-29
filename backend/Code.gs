@@ -20,7 +20,7 @@ function ensureSheets_() {
     { name: SHEET_AVATARS, headers: ['usuario_id', 'foto_base64', 'actualizado_en'] },
     { name: SHEET_USERS, headers: ['id', 'nombre', 'rol', 'activo', 'dia_lavado', 'idioma', 'whatsapp', 'tickets', 'notas'] },
     { name: SHEET_LOGS, headers: ['fecha', 'semana', 'tarea_id', 'tarea', 'usuario_id', 'usuario', 'estado', 'puntos', 'hora_check'] },
-    { name: SHEET_SHOP, headers: ['id', 'tipo', 'titulo', 'categoria', 'creado_por', 'estado', 'aprobado_por', 'fecha'] },
+    { name: SHEET_SHOP, headers: ['id', 'tipo', 'titulo', 'cantidad', 'categoria', 'creado_por', 'estado', 'aprobado_por', 'fecha'] },
     { name: SHEET_TICKETS, headers: ['id', 'usuario_id', 'premio', 'estado', 'fecha'] },
     { name: SHEET_SUGGESTIONS, headers: ['id', 'autor', 'sugerencia', 'votos', 'estado', 'fecha'] },
     { name: SHEET_BETA, headers: ['id', 'autor', 'categoria', 'pantalla', 'valoracion', 'comentario', 'fecha'] }
@@ -178,14 +178,14 @@ function syncReadableTabs_(ss, state) {
 
   const shopRows = [];
   (state.shopping || []).forEach(function (item) {
-    shopRows.push([item.id, 'compra', item.text, item.category || 'Supermercado', item.addedBy || '', item.status || 'propuesto', item.approvedBy || '', item.createdAt || '']);
+    shopRows.push([item.id, 'compra', item.text, item.quantity || '', item.category || 'Supermercado', item.addedBy || '', item.status || 'propuesto', item.approvedBy || '', item.createdAt || '']);
   });
   (state.incidents || []).forEach(function (inc) {
-    shopRows.push([inc.id, inc.type || 'incidencia', inc.title, inc.sector || 'Hogar', inc.reportedBy || '', inc.resolved ? 'resuelto' : 'abierto', '', inc.createdAt || '']);
+    shopRows.push([inc.id, inc.type || 'incidencia', inc.title, '', inc.sector || 'Hogar', inc.reportedBy || '', inc.resolved ? 'resuelto' : 'abierto', '', inc.createdAt || '']);
   });
   const shShop = ss.getSheetByName(SHEET_SHOP);
-  if (shShop.getLastRow() > 1) shShop.getRange(2, 1, shShop.getLastRow() - 1, 8).clearContent();
-  if (shopRows.length) shShop.getRange(2, 1, shopRows.length, 8).setValues(shopRows);
+  if (shShop.getLastRow() > 1) shShop.getRange(2, 1, shShop.getLastRow() - 1, 9).clearContent();
+  if (shopRows.length) shShop.getRange(2, 1, shopRows.length, 9).setValues(shopRows);
 
   const shTk = ss.getSheetByName(SHEET_TICKETS);
   if (shTk.getLastRow() > 1) shTk.getRange(2, 1, shTk.getLastRow() - 1, 5).clearContent();
