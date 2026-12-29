@@ -1069,8 +1069,8 @@
           <h3 style="font-size:14px;margin:16px 0 8px;color:var(--brand);">✈️ ${window.t('shiftDelegatesTitle')}</h3>
           <div class="form-row cols-3">
             ${delegateSelect('dogs_food', '🐕 Matte & Kal-El')}
-            ${delegateSelect('trash', '🗑️ Basura')}
-            ${delegateSelect('dogs_yard', '🌱 Patio perros')}
+            ${delegateSelect('trash', window.APP_LANG === 'en' ? '🗑️ Trash' : '🗑️ Basura')}
+            ${delegateSelect('dogs_yard', window.APP_LANG === 'en' ? '🌱 Dog Yard' : '🌱 Patio perros')}
           </div>
         </section>
 
@@ -1112,7 +1112,17 @@
         <section class="card span-6">
           <h3 class="section-title" style="margin-bottom:12px;">🎯 ${window.t('scoresEditorTitle')}</h3>
           <div class="form-row cols-3">
-            ${[
+            ${(window.APP_LANG === 'en' ? [
+              ['table_set', '🍽️ Table'],
+              ['floor', '🧹 Floors'],
+              ['hall_bath', '🚿 Hall Bath'],
+              ['catio', '🐱 CATIO Litter'],
+              ['dogs_food', '🐕 Dog Food'],
+              ['dogs_yard', '🌱 Dog Yard'],
+              ['meals', '🍲 Meals'],
+              ['workshop', '🧁 Studio 20m²'],
+              ['shift_bonus', '✈️ Shift Bonus']
+            ] : [
               ['table_set', '🍽️ Mesa'],
               ['floor', '🧹 Piso'],
               ['hall_bath', '🚿 Baño Pasillo'],
@@ -1122,7 +1132,7 @@
               ['meals', '🍲 Comidas'],
               ['workshop', '🧁 Taller 20m²'],
               ['shift_bonus', '✈️ Bonus Turno']
-            ].map(([k, lbl]) => `
+            ]).map(([k, lbl]) => `
               <div>
                 <label style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">${lbl}</label>
                 <input type="number" class="input-field" min="5" max="100" step="5" data-pts-key="${k}" value="${state.points[k] || 15}" />
