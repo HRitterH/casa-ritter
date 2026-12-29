@@ -443,6 +443,10 @@
     chips.push(`<span class="status-chip">${window.t('catioToday')} <strong>${catioUser}</strong></span>`);
     document.getElementById('status-strip').innerHTML = chips.join('');
 
+    // Toggle visibility of topbar Marcha Blanca pill
+    const betaPill = document.getElementById('btn-beta-quick');
+    if (betaPill) betaPill.classList.toggle('hidden', state.config.marchaBlancaActiva === false);
+
     // Nav highlights
     document.querySelectorAll('[data-view]').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.view === currentView);
@@ -656,6 +660,8 @@
             </div>
           </section>
         </div>
+
+        ${state.config.marchaBlancaActiva !== false ? renderBetaFeedbackCard(user) : ''}
       </div>
     `;
 
@@ -663,6 +669,7 @@
 
     document.getElementById('kpi-tickets-card')?.addEventListener('click', () => switchView('ranking'));
     document.getElementById('btn-goto-pets-card')?.addEventListener('click', () => switchView('pets'));
+    bindBetaFeedbackCard(container, user);
 
     document.getElementById('quick-shift-toggle')?.addEventListener('change', async (e) => {
       state.config.helmutEnTurno = e.target.checked;
@@ -1712,6 +1719,10 @@
               <div><strong>☀️ ${window.t('toggleVacationTitle')}</strong><small>${window.t('toggleVacationDesc')}</small></div>
               <label class="switch"><input type="checkbox" id="adm-vac" ${state.config.modoVacaciones ? 'checked' : ''} /><span class="slider"></span></label>
             </div>
+            <div class="switch-row">
+              <div><strong>🧪 ${window.t('betaToggleTitle')}</strong><small>${window.t('betaToggleDesc')}</small></div>
+              <label class="switch"><input type="checkbox" id="adm-beta" ${state.config.marchaBlancaActiva !== false ? 'checked' : ''} /><span class="slider"></span></label>
+            </div>
           </div>
 
           <h4 style="font-size:13.5px;margin:14px 0 8px;color:var(--brand);">✈️ ${window.t('shiftDelegatesTitle')}</h4>
@@ -1850,6 +1861,7 @@
       await persist(false); renderApp();
     });
     document.getElementById('adm-vac').addEventListener('change', async (e) => { state.config.modoVacaciones = e.target.checked; await persist(false); renderApp(); });
+    document.getElementById('adm-beta').addEventListener('change', async (e) => { state.config.marchaBlancaActiva = e.target.checked; await persist(false); renderApp(); });
 
     container.querySelectorAll('[data-delegate]').forEach((sel) => {
       sel.addEventListener('change', async () => { state.config.shiftDelegates[sel.dataset.delegate] = sel.value; await persist(false); });
@@ -2134,6 +2146,192 @@
     });
   }
 
+  /* ---------- MARCHA BLANCA: Cuadro de Comentarios y Sugerencias + Modal Global ---------- */
+  function formatBetaWaText(item) {
+    return [
+      `🧪 *Casa Ritter — Comentario Marcha Blanca*`,
+      `👤 *De:* ${item.authorName}`,
+      `🏷️ *Tipo:* ${item.categoryLabel}`,
+      `📱 *Pantalla:* ${item.screen}`,
+      item.rating ? `⭐ *Sensación:* ${item.rating}` : '',
+      `💬 *Comentario:* ${item.text}`
+    ].filter(Boolean).join('\n');
+  }
+
+  function renderBetaFeedbackCard(user) {
+    const cats = window.t('betaCats');
+    const items = (state.betaFeedback || []).slice().reverse();
+    const adminFlag = isAdmin(user);
+    return `
+      <section class="card beta-card span-12" id="sec-marcha-blanca">
+        <div class="section-head">
+          <div>
+            <h3 class="section-title">${window.t('betaBoxTitle')}</h3>
+            <p class="section-sub">${window.t('betaBoxSub')}</p>
+          </div>
+          ${(adminFlag && items.length) ? `<button type="button" id="btn-copy-all-beta" class="btn-secondary">${window.t('betaCopyAllBtn')} (${items.length})</button>` : ''}
+        </div>
+
+        <form id="beta-inline-form">
+          <div class="beta-cat-row" id="beta-inline-cats">
+            ${cats.map((c, idx) => `<button type="button" class="beta-cat-chip ${idx === 0 ? 'active' : ''}" data-bcat="${c.id}" data-blabel="${esc(c.label)}">${esc(c.label)}</button>`).join('')}
+            <select id="beta-inline-rating" class="select-field" style="width:auto;padding:4px 10px;font-size:12px;border-radius:999px;">
+              <option value="😍 Me encanta">😍 ${window.APP_LANG === 'en' ? 'Love it' : 'Me encanta'}</option>
+              <option value="🙂 Bien">🙂 ${window.APP_LANG === 'en' ? 'Good' : 'Bien'}</option>
+              <option value="🤔 Mejorable">🤔 ${window.APP_LANG === 'en' ? 'Can improve' : 'Mejorable'}</option>
+            </select>
+          </div>
+          <textarea id="beta-inline-text" class="textarea-field" rows="2" placeholder="${esc(window.t('betaPlaceholder'))}" required style="margin-bottom:10px;"></textarea>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+            <button type="submit" class="btn-primary">${window.t('betaSendBtn')}</button>
+            <button type="button" id="beta-inline-wa" class="btn-wa">${window.t('betaSendWaBtn')}</button>
+          </div>
+        </form>
+
+        ${items.length ? `
+          <div style="margin-top:14px;padding-top:12px;border-top:1px solid #D4E6F4;display:flex;flex-direction:column;gap:8px;">
+            <strong style="font-size:12.5px;color:var(--info);">📋 ${window.APP_LANG === 'en' ? 'Submitted Beta Feedback' : 'Comentarios recibidos en Marcha Blanca'} (${items.length})</strong>
+            ${items.slice(0, 6).map((b) => {
+              const author = getUser(b.authorId);
+              const helmutPhone = getUser('helmut')?.phone || '';
+              const waLink = window.CASA_WA.buildWaUrl(helmutPhone, formatBetaWaText(b));
+              return `
+                <div class="beta-item">
+                  ${renderAvatarHtml(author, 'avatar-xs')}
+                  <div style="flex:1;min-width:0;">
+                    <div style="font-weight:700;">${esc(b.authorName)} <span class="tag-pill" style="background:var(--info-soft);color:var(--info);">${esc(b.categoryLabel || b.category)}</span> <span class="tag-pill">${esc(b.rating || '')}</span></div>
+                    <div style="margin-top:3px;">${esc(b.text)}</div>
+                    <small style="color:var(--ink-muted);">${(b.createdAt || '').slice(0, 16).replace('T', ' ')} · ${esc(b.screen)}</small>
+                  </div>
+                  <a class="btn-ghost-sm" href="${waLink}" target="_blank" rel="noopener" title="Enviar por WhatsApp" style="text-decoration:none;">💬</a>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        ` : ''}
+      </section>
+    `;
+  }
+
+  function bindBetaFeedbackCard(container, user) {
+    const form = container.querySelector('#beta-inline-form');
+    if (!form) return;
+    let selectedCat = (window.t('betaCats')[0] || { id: 'idea', label: '✨ Idea / Mejora' });
+
+    form.querySelectorAll('[data-bcat]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        form.querySelectorAll('[data-bcat]').forEach((x) => x.classList.remove('active'));
+        btn.classList.add('active');
+        selectedCat = { id: btn.dataset.bcat, label: btn.dataset.blabel };
+      });
+    });
+
+    async function saveEntry(openWa) {
+      const text = document.getElementById('beta-inline-text').value.trim();
+      if (!text) return;
+      const item = {
+        id: 'beta-' + Date.now(),
+        authorId: user.id,
+        authorName: user.name,
+        category: selectedCat.id,
+        categoryLabel: selectedCat.label,
+        rating: document.getElementById('beta-inline-rating').value,
+        screen: currentView,
+        text,
+        createdAt: new Date().toISOString()
+      };
+      state.betaFeedback = state.betaFeedback || [];
+      state.betaFeedback.push(item);
+      await persist(true);
+      showToast(window.APP_LANG === 'en' ? '🧪 Thank you! Feedback saved.' : '🧪 ¡Gracias! Comentario de Marcha Blanca guardado.');
+      if (openWa) {
+        const helmutPhone = getUser('helmut')?.phone || '';
+        window.open(window.CASA_WA.buildWaUrl(helmutPhone, formatBetaWaText(item)), '_blank', 'noopener');
+      }
+      renderApp();
+    }
+
+    form.addEventListener('submit', (e) => { e.preventDefault(); saveEntry(false); });
+    document.getElementById('beta-inline-wa')?.addEventListener('click', () => saveEntry(true));
+
+    document.getElementById('btn-copy-all-beta')?.addEventListener('click', () => {
+      const lines = (state.betaFeedback || []).map((b, i) => `${i + 1}. [${b.categoryLabel}] (${b.authorName} · ${b.screen} · ${b.rating}): ${b.text}`);
+      copyText(`🧪 Feedback Marcha Blanca — Casa Ritter:\n` + lines.join('\n'));
+    });
+  }
+
+  function openBetaFeedbackModal() {
+    const user = getUser(currentUserId);
+    if (!user) return;
+    const cats = window.t('betaCats');
+    let selectedCat = cats[0];
+    const card = document.getElementById('modal-card');
+    card.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <h3 class="section-title">${window.t('betaBoxTitle')}</h3>
+        <button type="button" id="m-close" class="btn-ghost-sm">✕</button>
+      </div>
+      <p class="section-sub" style="margin-bottom:12px;">
+        ${window.t('betaBoxSub')}<br/>
+        <span class="tag-pill" style="margin-top:4px;">📱 ${window.APP_LANG === 'en' ? 'Current screen:' : 'Pantalla actual:'} <strong>${esc(currentView)}</strong></span>
+      </p>
+      <form id="beta-modal-form" style="display:flex;flex-direction:column;gap:10px;">
+        <div class="beta-cat-row" id="beta-modal-cats">
+          ${cats.map((c, idx) => `<button type="button" class="beta-cat-chip ${idx === 0 ? 'active' : ''}" data-mcat="${c.id}" data-mlabel="${esc(c.label)}">${esc(c.label)}</button>`).join('')}
+        </div>
+        <select id="beta-modal-rating" class="select-field">
+          <option value="😍 Me encanta">😍 ${window.APP_LANG === 'en' ? 'Love it' : 'Me encanta'}</option>
+          <option value="🙂 Bien">🙂 ${window.APP_LANG === 'en' ? 'Good' : 'Bien'}</option>
+          <option value="🤔 Mejorable">🤔 ${window.APP_LANG === 'en' ? 'Can improve' : 'Mejorable'}</option>
+        </select>
+        <textarea id="beta-modal-text" class="textarea-field" rows="3" placeholder="${esc(window.t('betaPlaceholder'))}" required></textarea>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;">
+          <button type="button" id="beta-modal-wa" class="btn-wa">${window.t('betaSendWaBtn')}</button>
+          <button type="submit" class="btn-primary">${window.t('betaSendBtn')}</button>
+        </div>
+      </form>
+    `;
+    document.getElementById('modal-backdrop').classList.remove('hidden');
+    document.getElementById('m-close').addEventListener('click', closeModal);
+
+    card.querySelectorAll('[data-mcat]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        card.querySelectorAll('[data-mcat]').forEach((x) => x.classList.remove('active'));
+        btn.classList.add('active');
+        selectedCat = { id: btn.dataset.mcat, label: btn.dataset.mlabel };
+      });
+    });
+
+    async function submitModal(openWa) {
+      const text = document.getElementById('beta-modal-text').value.trim();
+      if (!text) return;
+      const item = {
+        id: 'beta-' + Date.now(),
+        authorId: user.id,
+        authorName: user.name,
+        category: selectedCat.id,
+        categoryLabel: selectedCat.label,
+        rating: document.getElementById('beta-modal-rating').value,
+        screen: currentView,
+        text,
+        createdAt: new Date().toISOString()
+      };
+      state.betaFeedback = state.betaFeedback || [];
+      state.betaFeedback.push(item);
+      closeModal();
+      await persist(true);
+      showToast(window.APP_LANG === 'en' ? '🧪 Thank you! Feedback saved.' : '🧪 ¡Gracias! Comentario de Marcha Blanca guardado.');
+      if (openWa) {
+        const helmutPhone = getUser('helmut')?.phone || '';
+        window.open(window.CASA_WA.buildWaUrl(helmutPhone, formatBetaWaText(item)), '_blank', 'noopener');
+      }
+      renderApp();
+    }
+
+    document.getElementById('beta-modal-form').addEventListener('submit', (e) => { e.preventDefault(); submitModal(false); });
+    document.getElementById('beta-modal-wa').addEventListener('click', () => submitModal(true));
+  }
+
   /* ---------- Modal Nota de Arenero + Auto-registro en Lista de Compras ---------- */
   function openLitterNoteModal(taskId, dateKey) {
     const user = getUser(currentUserId);
@@ -2284,6 +2482,7 @@
 
     document.getElementById('sidebar-profile-btn').addEventListener('click', openProfileModal);
     document.getElementById('mobile-profile-btn').addEventListener('click', openProfileModal);
+    document.getElementById('btn-beta-quick').addEventListener('click', openBetaFeedbackModal);
     document.getElementById('btn-cat-alert-quick').addEventListener('click', openCatAlertModal);
     document.getElementById('btn-notif-bell').addEventListener('click', openNotificationsModal);
     document.getElementById('btn-wa-quick').addEventListener('click', () => switchView('whatsapp'));
