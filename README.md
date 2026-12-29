@@ -1,16 +1,19 @@
-# Casa Ritter — Organización del Hogar (Familia Ritter-Lizondo)
+# Casa Ritter v2 — Organización del Hogar (Familia Ritter-Lizondo)
 
-Web App colaborativa mobile-first, bilingüe (**ES / EN**) y gamificada para la organización de turnos, convivencia, mascotas y compras del hogar Ritter-Lizondo.
+Web App colaborativa mobile-first, bilingüe (**ES / EN**) y gamificada para la organización de turnos, convivencia, mascotas, premios en tickets y compras del hogar Ritter-Lizondo.
 
 - **Web App en vivo (GitHub Pages):** `https://hritterh.github.io/casa-ritter/`
-- **Documentación de Arquitectura, Puntajes y Lavado:** [ARQUITECTURA_Y_REGLAS.md](./ARQUITECTURA_Y_REGLAS.md)
+- **Arquitectura, Puntajes y Lavado:** [ARQUITECTURA_Y_REGLAS.md](./ARQUITECTURA_Y_REGLAS.md)
 - **Guía Rápida Bilingüe (ES / EN):** [GUIA_RAPIDA_FAMILIA.md](./GUIA_RAPIDA_FAMILIA.md)
-- **Backend Gratuito Google Sheets:** [backend/Code.gs](./backend/Code.gs)
+- **Backend Gratuito Google Sheets v2:** [backend/Code.gs](./backend/Code.gs)
 
-## Características Principales
-- **6 perfiles con PIN** (Helmut Super-Admin, Carolina y Josefa Admins; Namon, Maxi y Mabel activable desde marzo).
-- **Las 20 reglas operativas del hogar** integradas en un motor determinístico de rotaciones (mesa poner/retirar, piso cada 2 días, Baño de Pasillo exclusivo Josefa/Maxi/+Mabel, areneros CATIO día por medio estricto Josefa↔Carolina, días fijos de lavadora, control remoto TV, cierre de ventanas al atardecer, Taller Cocina 20 m² Dulcería Caroliz y alertas rápidas de incidentes de gatos).
-- **Modo "Helmut en Turno":** delegación automática de comida/agua de Matte y Kal-El, basura y patio perros con bono de relevo (`+15 pts`).
-- **Gamificación y Gráficos:** podio semanal, rachas, medallas, puntos semanales y gráficos interactivos de cumplimiento semanal vs. mensual y tendencia de 7 días.
-- **Reporte Semanal por WhatsApp (1 clic · Gratis):** mensajes personalizados ES/EN vía `wa.me` + prompt listo para automatizar los domingos con `/schedule`.
-- **Sincronización Gratuita Permanente:** Google Sheets + Google Apps Script API (`$0/mes`) con modo local offline-first y Enlace Mágico Familiar (`?api=...`).
+## Novedades Clave v2
+- **Perfil fijo por dispositivo + Foto de perfil** (recorte y compresión automática sincronizada en pestaña `Avatares`).
+- **Privacidad y simplicidad:** cada integrante ve solo sus propias actividades; solo Admins activan el botón **`👁️ Ver tareas de otros`**.
+- **Cabecera y filtros superiores fijos (sticky)** al desplazarse + **Alertas Críticas persistentes** (areneros CATIO, perros, orina de gatos).
+- **Actividades atrasadas y adelantadas:** navegación por fecha + bandeja de atrasadas de últimos 7 días.
+- **Apartado dedicado `🐾 Mascotas`:** alimentación, paseos diarios de Matte y Kal-El, patio, areneros CATIO, comida 6 gatos e historial 7 días.
+- **Delegación con aceptación obligatoria (`🤝 Delegar`):** la tarea sigue siendo responsabilidad del titular mientras la otra persona no acepte.
+- **Premios por 100% semanal en Tickets canjeables (`🎟️`):** catálogo editable por Admins (parque, helado, cine, comida rica, etc.).
+- **Compras con aprobación Admin** (`Propuesto → Aprobado para comprar → Comprado`) y **Buzón de Sugerencias de Mejoras** abierto a todos.
+- **Dormitorio compartido Helmut y Carolina:** actividad unificada como *"Dejar la ropa ordenada"*.
