@@ -14,7 +14,7 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js" defer></script>
 </head>
 <body>
-  <!-- Profile / PIN Login Screen -->
+  <!-- Profile / PIN Login Screen (one-time per device) -->
   <div id="login-overlay" class="login-overlay" aria-modal="true" role="dialog">
     <div class="login-shell">
       <div class="login-header">
@@ -31,7 +31,7 @@
         </div>
       </div>
 
-      <p class="login-subtitle" data-i18n="loginSubtitle">Elige tu perfil para ver tus turnos de hoy, sumar puntos y cuidar nuestra casa.</p>
+      <p class="login-subtitle" data-i18n="loginSubtitle">Ingresa una sola vez: tu perfil quedará guardado automáticamente en este dispositivo.</p>
 
       <div id="profile-grid" class="profile-grid"></div>
 
@@ -47,7 +47,7 @@
         <label class="pin-label" for="pin-input" data-i18n="enterPin">Ingresa tu PIN de 4 dígitos</label>
         <div class="pin-input-row">
           <input id="pin-input" type="password" inputmode="numeric" maxlength="4" placeholder="••••" autocomplete="off" />
-          <button type="button" id="pin-submit" class="btn-primary" data-i18n="enterBtn">Entrar</button>
+          <button type="button" id="pin-submit" class="btn-primary" data-i18n="enterBtn">Entrar y recordar perfil</button>
         </div>
         <p id="pin-error" class="pin-error hidden"></p>
         <p id="pin-hint" class="pin-hint"></p>
@@ -77,13 +77,17 @@
           <span class="nav-ico">✅</span>
           <span class="nav-label" data-i18n="navToday">Hoy</span>
         </button>
+        <button type="button" class="nav-item" data-view="pets">
+          <span class="nav-ico">🐾</span>
+          <span class="nav-label" data-i18n="navPets">Mascotas</span>
+        </button>
         <button type="button" class="nav-item" data-view="calendar">
           <span class="nav-ico">📅</span>
           <span class="nav-label" data-i18n="navCalendar">Turnos</span>
         </button>
         <button type="button" class="nav-item" data-view="ranking">
           <span class="nav-ico">🏆</span>
-          <span class="nav-label" data-i18n="navRanking">Ranking</span>
+          <span class="nav-label" data-i18n="navRanking">Premios</span>
         </button>
         <button type="button" class="nav-item" data-view="home">
           <span class="nav-ico">🛒</span>
@@ -100,11 +104,11 @@
       </nav>
 
       <div class="sidebar-bottom">
-        <button type="button" id="sidebar-switch-user" class="sidebar-user-btn">
+        <button type="button" id="sidebar-profile-btn" class="sidebar-user-btn">
           <span id="sidebar-avatar" class="avatar-sm"></span>
           <div class="sidebar-user-meta">
             <strong id="sidebar-username"></strong>
-            <small data-i18n="switchProfile">Cambiar perfil</small>
+            <small data-i18n="switchProfile">Perfil y foto</small>
           </div>
         </button>
       </div>
@@ -112,55 +116,68 @@
 
     <!-- Main Workspace -->
     <div class="main-wrap">
-      <!-- Top Bar -->
-      <header class="topbar">
-        <div class="topbar-left">
-          <button type="button" id="mobile-user-btn" class="mobile-user-chip">
-            <span id="topbar-avatar" class="avatar-xs"></span>
-            <span id="topbar-username"></span>
-          </button>
-          <div class="topbar-date-block">
-            <span id="topbar-date" class="topbar-date"></span>
-            <span id="topbar-sync" class="sync-pill" title="Estado de sincronización">● Local</span>
+      <!-- Sticky Topbar + Critical Alert + Context Filters (Observación #6 y #7) -->
+      <div class="sticky-header">
+        <header class="topbar">
+          <div class="topbar-left">
+            <button type="button" id="mobile-profile-btn" class="mobile-user-chip" title="Mi perfil y foto">
+              <span id="topbar-avatar" class="avatar-xs"></span>
+              <span id="topbar-username"></span>
+            </button>
+            <div class="topbar-date-block">
+              <span id="topbar-date" class="topbar-date"></span>
+              <span id="topbar-sync" class="sync-pill" title="Estado de sincronización">● Local</span>
+            </div>
           </div>
-        </div>
 
-        <div class="topbar-right">
-          <button type="button" id="btn-sync-now" class="icon-pill" title="Sincronizar ahora">🔄</button>
-          <button type="button" id="btn-cat-alert-quick" class="alert-pill" title="Reportar incidente de gato">
-            <span>🐱</span>
-            <span class="hide-xs" data-i18n="catAlertShort">Alerta Gato</span>
-          </button>
-          <div class="lang-toggle compact" role="group" aria-label="Language">
-            <button type="button" class="lang-btn" data-lang="es">ES</button>
-            <button type="button" class="lang-btn" data-lang="en">EN</button>
+          <div class="topbar-right">
+            <button type="button" id="btn-notif-bell" class="icon-pill notif-btn" title="Pendientes / Avisos">
+              <span>🔔</span>
+              <span id="notif-count" class="notif-badge hidden">0</span>
+            </button>
+            <button type="button" id="btn-wa-quick" class="icon-pill admin-only mobile-only-flex" title="Reporte WhatsApp">💬</button>
+            <button type="button" id="btn-sync-now" class="icon-pill" title="Sincronizar ahora">🔄</button>
+            <button type="button" id="btn-cat-alert-quick" class="alert-pill" title="Reportar incidente de gato">
+              <span>🐱</span>
+              <span class="hide-xs" data-i18n="catAlertShort">Alerta Gato</span>
+            </button>
+            <div class="lang-toggle compact" role="group" aria-label="Language">
+              <button type="button" class="lang-btn" data-lang="es">ES</button>
+              <button type="button" class="lang-btn" data-lang="en">EN</button>
+            </div>
           </div>
-        </div>
-      </header>
+        </header>
 
-      <!-- Active Status Strip (Shift Mode, Vacation, Laundry, Catio) -->
+        <!-- Persistent Critical Alert Strip (Areneros, Perros, Orina) -->
+        <div id="critical-alert-bar" class="critical-bar hidden"></div>
+
+        <!-- Sticky Contextual Filter Bar (Date Navigator, Admin View Others, Section Filters) -->
+        <div id="sticky-context-bar" class="sticky-context-bar"></div>
+      </div>
+
+      <!-- Compact Status Strip -->
       <div id="status-strip" class="status-strip"></div>
 
       <!-- Dynamic Views Container -->
       <main id="view-container" class="view-container"></main>
     </div>
 
-    <!-- Mobile Bottom Navigation -->
+    <!-- Mobile Bottom Navigation (6 crisp tabs) -->
     <nav class="bottom-nav" id="mobile-nav" aria-label="Navegación móvil">
       <button type="button" class="bnav-item active" data-view="today">
         <span>✅</span><small data-i18n="navToday">Hoy</small>
+      </button>
+      <button type="button" class="bnav-item" data-view="pets">
+        <span>🐾</span><small data-i18n="navPets">Mascotas</small>
       </button>
       <button type="button" class="bnav-item" data-view="calendar">
         <span>📅</span><small data-i18n="navCalendar">Turnos</small>
       </button>
       <button type="button" class="bnav-item" data-view="ranking">
-        <span>🏆</span><small data-i18n="navRanking">Ranking</small>
+        <span>🏆</span><small data-i18n="navRanking">Premios</small>
       </button>
       <button type="button" class="bnav-item" data-view="home">
         <span>🛒</span><small data-i18n="navHome">Hogar</small>
-      </button>
-      <button type="button" class="bnav-item admin-only" data-view="whatsapp">
-        <span>💬</span><small>WA</small>
       </button>
       <button type="button" class="bnav-item admin-only" data-view="admin">
         <span>⚙️</span><small data-i18n="navAdmin">Admin</small>
