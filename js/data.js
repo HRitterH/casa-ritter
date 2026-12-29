@@ -101,6 +101,7 @@
     st.version = '2.0.0';
     st.points = { ...DEFAULT_POINTS, ...(st.points || {}) };
     st.config = st.config || {};
+    if (st.config.marchaBlancaActiva === undefined) st.config.marchaBlancaActiva = true;
     st.config.shiftDelegates = {
       dogs_food: 'maxi',
       dogs_walk: 'maxi',
@@ -121,6 +122,7 @@
     st.redemptions = Array.isArray(st.redemptions) ? st.redemptions : [];
     st.suggestions = Array.isArray(st.suggestions) ? st.suggestions : [];
     st.petNotes = Array.isArray(st.petNotes) ? st.petNotes : [];
+    st.betaFeedback = Array.isArray(st.betaFeedback) ? st.betaFeedback : [];
     st.shopping = (st.shopping || []).map((it) => ({
       ...it,
       status: it.status === 'pendiente' ? 'propuesto' : (it.status === 'seleccionado' ? 'aprobado' : it.status)
@@ -137,6 +139,7 @@
         helmutEnTurno: false,
         mabelActiva: false,
         modoVacaciones: true,
+        marchaBlancaActiva: true,
         sheetApiUrl: '',
         trashDays: [1, 3, 5],
         bathDay: 6,
@@ -280,6 +283,7 @@
         { id: 'sug-1', authorId: 'josefa', text: 'Poner un canasto de ropa ordenada junto al clóset del pasillo para los días de lavado.', votes: ['carolina', 'helmut'], status: 'en_revision', createdAt: today }
       ],
       petNotes: [],
+      betaFeedback: [],
       shopping: [
         { id: 'sh-1', text: 'Arena sanitaria para los 6 gatos (CATIO)', category: 'Mascotas', addedBy: 'josefa', status: 'aprobado', approvedBy: 'carolina', createdAt: today },
         { id: 'sh-2', text: 'Frutas y verduras de la semana (Vega)', category: 'Vega / Verduras', addedBy: 'carolina', status: 'aprobado', approvedBy: 'carolina', createdAt: today },
