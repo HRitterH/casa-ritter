@@ -1,12 +1,13 @@
 /**
- * Motor de Persistencia Dual (LocalStorage + Google Sheets Apps Script API)
- * Soporta Enlace Mágico Familiar (?api=URL) y sincronización silenciosa cada 20s
+ * Motor de Persistencia Dual v2 (LocalStorage + Google Sheets Apps Script API)
+ * Incluye migración automática v1 -> v2 y respaldo optimizado de avatares
  */
 (function () {
-  const STORAGE_KEY = 'casa_ritter_state_v1';
+  const STORAGE_KEY = 'casa_ritter_state_v2';
+  const LEGACY_KEY = 'casa_ritter_state_v1';
   const API_URL_KEY = 'casa_ritter_api_url_v1';
 
-  let syncStatus = 'local'; // local | syncing | live | error
+  let syncStatus = 'local';
   let statusListeners = [];
 
   function setStatus(st) {
@@ -32,20 +33,18 @@
   }
 
   function saveApiUrl(url) {
-    const clean = (url || '').trim();
-    localStorage.setItem(API_URL_KEY, clean);
+    localStorage.setItem(API_URL_KEY, (url || '').trim());
   }
 
   function loadLocal() {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
+      const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_KEY);
       if (raw) {
-        const parsed = JSON.parse(raw);
-        if (parsed && parsed.users && parsed.config) {
-          const magicUrl = getApiUrl(parsed);
-          if (magicUrl) parsed.config.sheetApiUrl = magicUrl;
-          return parsed;
-        }
+        const parsed = window.CASA_DATA.migrateState(JSON.parse(raw));
+        const magicUrl = getApiUrl(parsed);
+        if (magicUrl) parsed.config.sheetApiUrl = magicUrl;
+        saveLocal(parsed);
+        return parsed;
       }
     } catch (e) {
       console.warn('Error leyendo localStorage:', e);
@@ -75,10 +74,16 @@
       if (data && data.ok) {
         setStatus('live');
         if (!data.empty && data.state) {
-          data.state.config = data.state.config || {};
-          data.state.config.sheetApiUrl = url;
-          saveLocal(data.state);
-          return data.state;
+          const migrated = window.CASA_DATA.migrateState(data.state);
+          migrated.config.sheetApiUrl = url;
+          // Rehidratar avatares separados si el backend v2 los envía aparte
+          if (data.avatars && typeof data.avatars === 'object') {
+            migrated.users.forEach((u) => {
+              if (data.avatars[u.id]) u.photo = data.avatars[u.id];
+            });
+          }
+          saveLocal(migrated);
+          return migrated;
         }
         return state;
       }
@@ -100,14 +105,23 @@
     }
     try {
       setStatus('syncing');
-      // Usamos text/plain para evitar preflight CORS en Google Apps Script
+      // Extraer fotos de perfil en mapa aparte para no saturar la celda Estado_JSON en Google Sheets
+      const avatars = {};
+      const lightState = {
+        ...state,
+        users: state.users.map((u) => {
+          if (u.photo) avatars[u.id] = u.photo;
+          return { ...u, photo: '' };
+        })
+      };
       const res = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: JSON.stringify({
           action: 'saveState',
           actor: actorName || 'familia',
-          state
+          state: lightState,
+          avatars
         })
       });
       const data = await res.json();
