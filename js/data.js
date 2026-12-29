@@ -15,11 +15,11 @@
     { num: 10, es: 'Living: cuidado compartido + 1 responsable diario de revisión y orden al cierre.', en: 'Living room: shared care + 1 daily assigned lead for evening tidy-up.' },
     { num: 11, es: 'Control remoto de la TV debe quedar en la mesa de centro todos los días.', en: 'TV remote must stay on the coffee table every single day.' },
     { num: 12, es: 'Cerrar todas las ventanas al atardecer para evitar mosquitos.', en: 'Close all windows at sunset to keep mosquitoes out.' },
-    { num: 13, es: 'Perros Matte (6) y Kal-El (2): comida, agua y paseos diarios (delegable en Turno).', en: 'Dogs Matte (6) & Kal-El (2): daily food, water & walks (delegated on Shift).' },
+    { num: 13, es: 'Perros Matte y Kal-El: comida Mañana/Mediodía/Tarde (1 a 1) y paseos diarios (delegable en Turno).', en: 'Dogs Matte & Kal-El: Morning/Noon/Evening meals (one by one) & daily walks (delegated on Shift).' },
     { num: 14, es: 'Taller Cocina 20 m² (Dulcería Caroliz): carga extra reconocida de Carolina.', en: '20 m² Kitchen Studio (Dulcería Caroliz): recognized extra workload for Carolina.' },
     { num: 15, es: 'Limpieza patio (desechos de perros) cada 2 días: Helmut (delegable en Turno).', en: 'Yard dog cleanup every 2 days: Helmut (delegated on Shift).' },
     { num: 16, es: 'Limpieza de veredas (barrer / maleza) semanal: Helmut.', en: 'Weekly sidewalk sweeping & weeds: Helmut.' },
-    { num: 17, es: 'Areneros del CATIO (6 gatos) día por medio: alternancia estricta Josefa ↔ Carolina (Crítica).', en: 'CATIO litter boxes (6 cats) every other day: strict Josefa ↔ Carolina alternation (Critical).' },
+    { num: 17, es: '3 Areneros (2 CATIO + 1 Interior) día por medio por separado (Josefa ↔ Carolina) + nota auto-compras.', en: '3 Litter Boxes (2 CATIO + 1 Indoor) separately every other day (Josefa ↔ Carolina) + auto-shopping note.' },
     { num: 18, es: 'Incidentes de orina de gatos: reporte rápido → Carolina lava (+30 pts).', en: 'Cat urine incidents: quick alert → Carolina washes immediately (+30 pts).' },
     { num: 19, es: 'Lavado de ropa: 1 día fijo semanal por usuario + día libre/comodín.', en: 'Laundry: 1 fixed weekday per person + wildcard day for linens/emergencies.' },
     { num: 20, es: 'Extras, premios por 100% semanal (Tickets), sugerencias y delegaciones con aceptación.', en: 'Extras, 100% weekly Ticket rewards, suggestions & accepted delegations.' }
@@ -36,13 +36,13 @@
     living: 15,
     tv_remote: 5,
     windows: 5,
-    dogs_food: 15,
+    dogs_food: 5,
     dogs_walk: 15,
-    cats_food: 10,
+    cats_food: 5,
     workshop: 30,
     dogs_yard: 25,
     sidewalk: 30,
-    catio: 25,
+    catio: 10,
     cat_incident: 30,
     laundry: 15,
     shopping_run: 25,
@@ -120,6 +120,7 @@
       : DEFAULT_REWARD_CATALOG.map((r) => ({ ...r }));
     st.redemptions = Array.isArray(st.redemptions) ? st.redemptions : [];
     st.suggestions = Array.isArray(st.suggestions) ? st.suggestions : [];
+    st.petNotes = Array.isArray(st.petNotes) ? st.petNotes : [];
     st.shopping = (st.shopping || []).map((it) => ({
       ...it,
       status: it.status === 'pendiente' ? 'propuesto' : (it.status === 'seleccionado' ? 'aprobado' : it.status)
@@ -278,6 +279,7 @@
       suggestions: [
         { id: 'sug-1', authorId: 'josefa', text: 'Poner un canasto de ropa ordenada junto al clóset del pasillo para los días de lavado.', votes: ['carolina', 'helmut'], status: 'en_revision', createdAt: today }
       ],
+      petNotes: [],
       shopping: [
         { id: 'sh-1', text: 'Arena sanitaria para los 6 gatos (CATIO)', category: 'Mascotas', addedBy: 'josefa', status: 'aprobado', approvedBy: 'carolina', createdAt: today },
         { id: 'sh-2', text: 'Frutas y verduras de la semana (Vega)', category: 'Vega / Verduras', addedBy: 'carolina', status: 'aprobado', approvedBy: 'carolina', createdAt: today },
@@ -460,23 +462,32 @@
       icon: '🪟'
     });
 
-    // #13a Comida y agua Matte & Kal-El (Mascotas · CRÍTICA)
+    // #13a Comida y agua Matte & Kal-El separada en Mañana, Mediodía y Tarde (1 a 1 · CRÍTICA)
     const dogsAssignee = shift ? (delegates.dogs_food || 'maxi') : 'helmut';
-    tasks.push({
-      id: 'dogs_food',
-      ruleNum: 13,
-      petType: 'dogs',
-      critical: true,
-      assignee: activeIds.includes(dogsAssignee) ? dogsAssignee : activeIds[0],
-      sector: 'Mascotas · Perros',
-      titleEs: 'Comida y agua fresca para Matte (6) y Kal-El (2)',
-      titleEn: 'Food & fresh water for Matte (6) & Kal-El (2)',
-      points: pts.dogs_food + (shift ? pts.shift_bonus : 0),
-      delegated: shift,
-      icon: '🐕'
+    const dogsFoodOwner = activeIds.includes(dogsAssignee) ? dogsAssignee : activeIds[0];
+    const dogMealPts = Math.max(5, Math.round((pts.dogs_food || 5)));
+    [
+      { slot: 'am', icon: '🌅', es: 'Mañana', en: 'Morning' },
+      { slot: 'noon', icon: '☀️', es: 'Mediodía', en: 'Midday' },
+      { slot: 'pm', icon: '🌇', es: 'Tarde', en: 'Evening' }
+    ].forEach((m) => {
+      tasks.push({
+        id: `dogs_food_${m.slot}`,
+        ruleNum: 13,
+        petType: 'dogs',
+        mealSlot: m.slot,
+        critical: true,
+        assignee: dogsFoodOwner,
+        sector: 'Mascotas · Perros',
+        titleEs: `Comida Matte y Kal-El — ${m.es}`,
+        titleEn: `Matte & Kal-El Meal — ${m.en}`,
+        points: dogMealPts + (shift ? 5 : 0),
+        delegated: shift,
+        icon: m.icon
+      });
     });
 
-    // #13b Paseo diario de Matte y Kal-El (Observación #8)
+    // #13b Paseo diario de Matte y Kal-El
     const walkPool = activeIds.filter((id) => id !== 'carolina');
     const walkBase = shift ? (delegates.dogs_walk || walkPool[dayNum % walkPool.length]) : walkPool[(dayNum + 1) % walkPool.length];
     tasks.push({
@@ -523,34 +534,51 @@
       });
     }
 
-    // #17 Areneros CATIO (6 gatos) — alternancia estricta día por medio Josefa ↔ Carolina (CRÍTICA)
+    // #17 3 Areneros separados (2 CATIO + 1 Interior) — alternancia estricta día por medio Josefa ↔ Carolina (CRÍTICA + Nota auto-compras)
     const catioUser = dayNum % 2 === 0 ? 'carolina' : 'josefa';
-    tasks.push({
-      id: 'catio',
-      ruleNum: 17,
-      petType: 'cats',
-      critical: true,
-      assignee: catioUser,
-      sector: 'Mascotas · CATIO',
-      titleEs: 'Limpieza areneros del CATIO (6 gatos)',
-      titleEn: 'Clean CATIO litter boxes (6 cats)',
-      points: pts.catio,
-      icon: '🐱'
+    const boxPts = Math.max(5, Math.round(pts.catio || 10));
+    [
+      { id: 'catio_box_1', es: 'Arenero CATIO #1 (limpieza)', en: 'CATIO Litter Box #1 (clean)', sector: 'CATIO · Exterior' },
+      { id: 'catio_box_2', es: 'Arenero CATIO #2 (limpieza)', en: 'CATIO Litter Box #2 (clean)', sector: 'CATIO · Exterior' },
+      { id: 'cat_box_indoor', es: 'Arenero Interior Casa (limpieza)', en: 'Indoor Litter Box (clean)', sector: 'Interior Casa' }
+    ].forEach((bx) => {
+      tasks.push({
+        id: bx.id,
+        ruleNum: 17,
+        petType: 'cats',
+        isLitterBox: true,
+        allowNote: true,
+        critical: true,
+        assignee: catioUser,
+        sector: bx.sector,
+        titleEs: bx.es,
+        titleEn: bx.en,
+        points: boxPts,
+        icon: '🧼'
+      });
     });
 
-    // #17b Comida y agua 6 gatos CATIO (Observación #8 · CRÍTICA)
+    // #17b Comida 6 gatos separada en Mañana, Mediodía y Tarde (1 a 1 · CRÍTICA)
     const catFoodUser = dayNum % 2 === 0 ? 'josefa' : 'carolina';
-    tasks.push({
-      id: 'cats_food',
-      ruleNum: 17,
-      petType: 'cats',
-      critical: true,
-      assignee: catFoodUser,
-      sector: 'Mascotas · CATIO',
-      titleEs: 'Comida y agua fresca para los 6 gatos (CATIO)',
-      titleEn: 'Food & fresh water for the 6 CATIO cats',
-      points: pts.cats_food || 10,
-      icon: '🥣'
+    const catMealPts = Math.max(5, Math.round(pts.cats_food || 5));
+    [
+      { slot: 'am', icon: '🌅', es: 'Mañana', en: 'Morning' },
+      { slot: 'noon', icon: '☀️', es: 'Mediodía', en: 'Midday' },
+      { slot: 'pm', icon: '🌇', es: 'Tarde', en: 'Evening' }
+    ].forEach((m) => {
+      tasks.push({
+        id: `cats_food_${m.slot}`,
+        ruleNum: 17,
+        petType: 'cats',
+        mealSlot: m.slot,
+        critical: true,
+        assignee: catFoodUser,
+        sector: 'Mascotas · 6 Gatos',
+        titleEs: `Comida 6 Gatos — ${m.es}`,
+        titleEn: `6 Cats Meal — ${m.en}`,
+        points: catMealPts,
+        icon: m.icon
+      });
     });
 
     // #19 Día fijo lavado de ropa
@@ -746,7 +774,7 @@
           dayDone++;
           st.monthDone++;
           st.monthPoints += Number(rec.points || task.points);
-          if (task.id === 'catio') st.catioCount++;
+          if (task.id.startsWith('catio_box') || task.id === 'cat_box_indoor') st.catioCount++;
           if (task.delegated || task.acceptedDelegation) st.relevoCount++;
           if (inWeek) {
             st.weekDone++;
@@ -821,6 +849,36 @@
     return { ranked, byUser: statsByUser, dailyTrend, weekDates, weekKey };
   }
 
+  /**
+   * Índice de paseos de perros (semana actual hasta hoy) para animar el estado emocional de Matte & Kal-El:
+   * < 50% tristes | < 75% inquietos | 75-99% jugando felices | 100% durmiendo con corazones flotando
+   */
+  function computeDogWalkIndex(state, refDateKey) {
+    const today = refDateKey || toDateKey(new Date());
+    const weekDates = getWeekDates(today).filter((dk) => dk <= today);
+    let done = 0;
+    weekDates.forEach((dk) => {
+      if (state.completions[dk] && state.completions[dk].dogs_walk && state.completions[dk].dogs_walk.done) {
+        done++;
+      }
+    });
+    const total = weekDates.length || 1;
+    return { done, total, pct: Math.round((done / total) * 100) };
+  }
+
+  /**
+   * Detecta si una nota de arenero/mascota implica un requerimiento de compra (ej. "se terminaron las bolsas")
+   */
+  function isShoppingNote(text) {
+    const s = String(text || '').toLowerCase();
+    const keywords = [
+      'termin', 'acab', 'falta', 'faltan', 'poco', 'pocas', 'sin ', 'comprar', 'necesita',
+      'bolsa', 'bolsas', 'arena', 'pala', 'cloro', 'desinfect', 'alimento', 'comida',
+      'out of', 'no more', 'need', 'buy', 'bag', 'bags', 'litter', 'food'
+    ];
+    return keywords.some((kw) => s.includes(kw));
+  }
+
   window.CASA_DATA = {
     OFFICIAL_RULES_20,
     DEFAULT_POINTS,
@@ -836,6 +894,8 @@
     getTasksForDate,
     getCriticalAlerts,
     getOverdueTasksForUser,
+    computeDogWalkIndex,
+    isShoppingNote,
     computeStats
   };
 })();
