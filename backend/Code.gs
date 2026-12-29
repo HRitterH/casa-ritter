@@ -11,6 +11,7 @@ const SHEET_LOGS = 'Registro_Tareas';
 const SHEET_SHOP = 'Compras_Extras';
 const SHEET_TICKETS = 'Tickets_Premios';
 const SHEET_SUGGESTIONS = 'Sugerencias';
+const SHEET_BETA = 'Marcha_Blanca';
 
 function ensureSheets_() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -21,7 +22,8 @@ function ensureSheets_() {
     { name: SHEET_LOGS, headers: ['fecha', 'semana', 'tarea_id', 'tarea', 'usuario_id', 'usuario', 'estado', 'puntos', 'hora_check'] },
     { name: SHEET_SHOP, headers: ['id', 'tipo', 'titulo', 'categoria', 'creado_por', 'estado', 'aprobado_por', 'fecha'] },
     { name: SHEET_TICKETS, headers: ['id', 'usuario_id', 'premio', 'estado', 'fecha'] },
-    { name: SHEET_SUGGESTIONS, headers: ['id', 'autor', 'sugerencia', 'votos', 'estado', 'fecha'] }
+    { name: SHEET_SUGGESTIONS, headers: ['id', 'autor', 'sugerencia', 'votos', 'estado', 'fecha'] },
+    { name: SHEET_BETA, headers: ['id', 'autor', 'categoria', 'pantalla', 'valoracion', 'comentario', 'fecha'] }
   ];
 
   defs.forEach(function (def) {
@@ -198,4 +200,11 @@ function syncReadableTabs_(ss, state) {
     return [s.id, s.authorId, s.text, (s.votes || []).length, s.status || 'en_revision', s.createdAt || ''];
   });
   if (sugRows.length) shSug.getRange(2, 1, sugRows.length, 6).setValues(sugRows);
+
+  const shBeta = ss.getSheetByName(SHEET_BETA);
+  if (shBeta.getLastRow() > 1) shBeta.getRange(2, 1, shBeta.getLastRow() - 1, 7).clearContent();
+  const betaRows = (state.betaFeedback || []).map(function (b) {
+    return [b.id, b.authorName || b.authorId, b.category || 'general', b.screen || 'today', b.rating || '', b.text || '', b.createdAt || ''];
+  });
+  if (betaRows.length) shBeta.getRange(2, 1, betaRows.length, 7).setValues(betaRows);
 }
