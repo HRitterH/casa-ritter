@@ -1,28 +1,28 @@
 /**
- * Motor de Datos, 20 Reglas Oficiales y Rotaciones Determinísticas — Casa Ritter
+ * Motor de Datos v2 — Casa Ritter (20 Reglas + Mascotas + Delegación con Aceptación + Tickets + Sugerencias + Fotos)
  */
 (function () {
   const OFFICIAL_RULES_20 = [
     { num: 1, es: 'Calendario general de aseo por sectores con check semanal/diario.', en: 'General cleaning schedule by area with daily/weekly check-off.' },
     { num: 2, es: 'Mesa diaria: rotar quién pone la mesa y quién retira y ordena.', en: 'Daily table: rotate who sets the table and who clears & tidies up.' },
     { num: 3, es: 'Preparación de comidas diarias a cargo de Carolina (chef del hogar).', en: 'Daily meal preparation by Carolina (home chef).' },
-    { num: 4, es: 'Compras y pagos: Helmut provee/paga, Carolina selecciona; lista colaborativa.', en: 'Groceries & payments: Helmut funds, Carolina selects; shared shopping list.' },
+    { num: 4, es: 'Compras: cualquiera propone faltantes; solo Admins aprueban para pasar a comprar.', en: 'Shopping: anyone suggests items; only Admins approve them to buy.' },
     { num: 5, es: 'Aseo del piso de la casa cada 2 días (rotativo entre integrantes).', en: 'Floor cleaning every 2 days (rotated among household members).' },
     { num: 6, es: 'Modo Vacaciones Ene–Mar (Namon/Maxi flexibles); marzo horario escolar + Mabel.', en: 'Summer Break Jan–Mar (flexible Namon/Maxi); March school/uni + Mabel.' },
     { num: 7, es: 'Sacar la basura: Helmut (delegable automáticamente en modo "Helmut en Turno").', en: 'Take out trash: Helmut (auto-delegated in "Helmut on Shift" mode).' },
-    { num: 8, es: 'Orden y aseo de cada habitación a cargo de su ocupante.', en: 'Each person keeps their own bedroom tidy and clean.' },
+    { num: 8, es: 'Habitaciones: cada ocupante ordena la suya; Helmut y Carolina comparten dormitorio (dejar ropa ordenada).', en: 'Bedrooms: each tidies their own; Helmut & Carolina share master bedroom (keep clothes tidy).' },
     { num: 9, es: 'Aseo Baño de Pasillo semanal: exclusivo Josefa y Maxi (+ Mabel desde marzo).', en: 'Weekly Hallway Bathroom cleaning: Josefa & Maxi (+ Mabel from March).' },
     { num: 10, es: 'Living: cuidado compartido + 1 responsable diario de revisión y orden al cierre.', en: 'Living room: shared care + 1 daily assigned lead for evening tidy-up.' },
     { num: 11, es: 'Control remoto de la TV debe quedar en la mesa de centro todos los días.', en: 'TV remote must stay on the coffee table every single day.' },
     { num: 12, es: 'Cerrar todas las ventanas al atardecer para evitar mosquitos.', en: 'Close all windows at sunset to keep mosquitoes out.' },
-    { num: 13, es: 'Comida y agua de Matte (6) y Kal-El (2): Helmut (delegable en Turno).', en: 'Food & water for Matte (6) & Kal-El (2): Helmut (delegated on Shift).' },
+    { num: 13, es: 'Perros Matte (6) y Kal-El (2): comida, agua y paseos diarios (delegable en Turno).', en: 'Dogs Matte (6) & Kal-El (2): daily food, water & walks (delegated on Shift).' },
     { num: 14, es: 'Taller Cocina 20 m² (Dulcería Caroliz): carga extra reconocida de Carolina.', en: '20 m² Kitchen Studio (Dulcería Caroliz): recognized extra workload for Carolina.' },
     { num: 15, es: 'Limpieza patio (desechos de perros) cada 2 días: Helmut (delegable en Turno).', en: 'Yard dog cleanup every 2 days: Helmut (delegated on Shift).' },
     { num: 16, es: 'Limpieza de veredas (barrer / maleza) semanal: Helmut.', en: 'Weekly sidewalk sweeping & weeds: Helmut.' },
-    { num: 17, es: 'Areneros del CATIO (6 gatos) día por medio: alternancia estricta Josefa ↔ Carolina.', en: 'CATIO litter boxes (6 cats) every other day: strict Josefa ↔ Carolina alternation.' },
+    { num: 17, es: 'Areneros del CATIO (6 gatos) día por medio: alternancia estricta Josefa ↔ Carolina (Crítica).', en: 'CATIO litter boxes (6 cats) every other day: strict Josefa ↔ Carolina alternation (Critical).' },
     { num: 18, es: 'Incidentes de orina de gatos: reporte rápido → Carolina lava (+30 pts).', en: 'Cat urine incidents: quick alert → Carolina washes immediately (+30 pts).' },
     { num: 19, es: 'Lavado de ropa: 1 día fijo semanal por usuario + día libre/comodín.', en: 'Laundry: 1 fixed weekday per person + wildcard day for linens/emergencies.' },
-    { num: 20, es: 'Extras, incidencias, lista de compras y reglas adicionales desde Admin.', en: 'Extras, incidents, shopping list, and custom rules managed by Admins.' }
+    { num: 20, es: 'Extras, premios por 100% semanal (Tickets), sugerencias y delegaciones con aceptación.', en: 'Extras, 100% weekly Ticket rewards, suggestions & accepted delegations.' }
   ];
 
   const DEFAULT_POINTS = {
@@ -37,6 +37,8 @@
     tv_remote: 5,
     windows: 5,
     dogs_food: 15,
+    dogs_walk: 15,
+    cats_food: 10,
     workshop: 30,
     dogs_yard: 25,
     sidewalk: 30,
@@ -46,6 +48,14 @@
     shopping_run: 25,
     shift_bonus: 15
   };
+
+  const DEFAULT_REWARD_CATALOG = [
+    { id: 'rw-park', icon: '🌳', titleEs: 'Pase al parque / salida especial', titleEn: 'Park outing / special trip', cost: 1, active: true },
+    { id: 'rw-icecream', icon: '🍦', titleEs: 'Regaloneo de helado artesanal', titleEn: 'Artisan ice cream treat', cost: 1, active: true },
+    { id: 'rw-cinema', icon: '🎬', titleEs: 'Salida al cine', titleEn: 'Movie theater outing', cost: 1, active: true },
+    { id: 'rw-meal', icon: '🍽️', titleEs: 'Comida rica favorita a elección', titleEn: 'Favorite delicious meal of choice', cost: 1, active: true },
+    { id: 'rw-cafe', icon: '🧁', titleEs: 'Postre o café especial de regaloneo', titleEn: 'Special dessert or coffee treat', cost: 1, active: true }
+  ];
 
   function toDateKey(dateObj) {
     const d = dateObj || new Date();
@@ -73,8 +83,8 @@
 
   function getWeekStartKey(dateKey) {
     const d = parseDateKey(dateKey);
-    const dow = d.getDay(); // 0=Sun..6=Sat
-    const diff = dow === 0 ? -6 : 1 - dow; // Monday start
+    const dow = d.getDay();
+    const diff = dow === 0 ? -6 : 1 - dow;
     d.setDate(d.getDate() + diff);
     return toDateKey(d);
   }
@@ -86,21 +96,53 @@
     return arr;
   }
 
+  function migrateState(st) {
+    if (!st) return createDefaultState(true);
+    st.version = '2.0.0';
+    st.points = { ...DEFAULT_POINTS, ...(st.points || {}) };
+    st.config = st.config || {};
+    st.config.shiftDelegates = {
+      dogs_food: 'maxi',
+      dogs_walk: 'maxi',
+      trash: 'namon',
+      dogs_yard: 'josefa',
+      ...(st.config.shiftDelegates || {})
+    };
+    st.users = (st.users || []).map((u) => ({
+      photo: '',
+      tickets: u.tickets != null ? Number(u.tickets) : 0,
+      claimedWeeks: Array.isArray(u.claimedWeeks) ? u.claimedWeeks : [],
+      ...u
+    }));
+    st.delegations = Array.isArray(st.delegations) ? st.delegations : [];
+    st.rewardsCatalog = Array.isArray(st.rewardsCatalog) && st.rewardsCatalog.length
+      ? st.rewardsCatalog
+      : DEFAULT_REWARD_CATALOG.map((r) => ({ ...r }));
+    st.redemptions = Array.isArray(st.redemptions) ? st.redemptions : [];
+    st.suggestions = Array.isArray(st.suggestions) ? st.suggestions : [];
+    st.shopping = (st.shopping || []).map((it) => ({
+      ...it,
+      status: it.status === 'pendiente' ? 'propuesto' : (it.status === 'seleccionado' ? 'aprobado' : it.status)
+    }));
+    return st;
+  }
+
   function createDefaultState(seedDemo) {
     const today = toDateKey(new Date());
     const state = {
-      version: '1.0.0',
+      version: '2.0.0',
       updatedAt: new Date().toISOString(),
       config: {
         helmutEnTurno: false,
         mabelActiva: false,
         modoVacaciones: true,
         sheetApiUrl: '',
-        trashDays: [1, 3, 5], // Lun, Mié, Vie
-        bathDay: 6, // Sábado
-        sidewalkDay: 6, // Sábado
+        trashDays: [1, 3, 5],
+        bathDay: 6,
+        sidewalkDay: 6,
         shiftDelegates: {
           dogs_food: 'maxi',
+          dogs_walk: 'maxi',
           trash: 'namon',
           dogs_yard: 'josefa'
         }
@@ -114,13 +156,16 @@
           role: 'superadmin',
           pin: '1234',
           active: true,
-          laundryDay: 5, // Viernes
+          laundryDay: 5,
           lang: 'es',
           phone: '',
           avatar: '🧭',
+          photo: '',
+          tickets: 1,
+          claimedWeeks: [],
           color: '#154739',
-          roomEs: 'Dormitorio Principal + Suite',
-          roomEn: 'Master Bedroom + En-suite',
+          roomEs: 'Dormitorio Principal (compartido)',
+          roomEn: 'Master Bedroom (shared)',
           noteEs: 'Papá · Super-Admin · Trabaja por turnos',
           noteEn: 'Dad · Super-Admin · Shift schedule'
         },
@@ -131,10 +176,13 @@
           role: 'admin',
           pin: '2222',
           active: true,
-          laundryDay: 1, // Lunes
+          laundryDay: 1,
           lang: 'es',
           phone: '',
           avatar: '🧁',
+          photo: '',
+          tickets: 1,
+          claimedWeeks: [],
           color: '#B85C38',
           roomEs: 'Dormitorio Principal + Taller 20 m²',
           roomEn: 'Master Bedroom + 20 m² Studio',
@@ -148,10 +196,13 @@
           role: 'admin',
           pin: '3333',
           active: true,
-          laundryDay: 2, // Martes
+          laundryDay: 2,
           lang: 'es',
           phone: '',
           avatar: '🌿',
+          photo: '',
+          tickets: 0,
+          claimedWeeks: [],
           color: '#2A6F68',
           roomEs: 'Dormitorio 2 (Baño de Pasillo)',
           roomEn: 'Bedroom 2 (Hallway Bathroom)',
@@ -165,10 +216,13 @@
           role: 'member',
           pin: '4444',
           active: true,
-          laundryDay: 3, // Miércoles
+          laundryDay: 3,
           lang: 'en',
           phone: '',
           avatar: '🐘',
+          photo: '',
+          tickets: 0,
+          claimedWeeks: [],
           color: '#3A6EA5',
           roomEs: 'Dormitorio Independiente (baño propio)',
           roomEn: 'Independent Bedroom (private bath)',
@@ -182,10 +236,13 @@
           role: 'member',
           pin: '5555',
           active: true,
-          laundryDay: 4, // Jueves
+          laundryDay: 4,
           lang: 'en',
           phone: '',
           avatar: '⚽',
+          photo: '',
+          tickets: 0,
+          claimedWeeks: [],
           color: '#6C5B7B',
           roomEs: 'Espacio Habilitado (Baño de Pasillo)',
           roomEn: 'Private Space (Hallway Bathroom)',
@@ -198,11 +255,14 @@
           fullName: 'Mabel (Marzo)',
           role: 'member',
           pin: '6666',
-          active: false, // Se activa 1.ª semana de marzo
-          laundryDay: 6, // Sábado
+          active: false,
+          laundryDay: 6,
           lang: 'es',
           phone: '',
           avatar: '📚',
+          photo: '',
+          tickets: 0,
+          claimedWeeks: [],
           color: '#8D5B4C',
           roomEs: 'Dormitorio 3 (Baño de Pasillo)',
           roomEn: 'Bedroom 3 (Hallway Bathroom)',
@@ -212,10 +272,16 @@
       ],
       customTasks: [],
       completions: {},
+      delegations: [], // { id, dateKey, taskId, fromUser, toUser, status: 'pending'|'accepted'|'rejected', note, createdAt }
+      rewardsCatalog: DEFAULT_REWARD_CATALOG.map((r) => ({ ...r })),
+      redemptions: [], // { id, userId, rewardId, rewardTitle, icon, status: 'solicitado'|'entregado', createdAt }
+      suggestions: [
+        { id: 'sug-1', authorId: 'josefa', text: 'Poner un canasto de ropa ordenada junto al clóset del pasillo para los días de lavado.', votes: ['carolina', 'helmut'], status: 'en_revision', createdAt: today }
+      ],
       shopping: [
-        { id: 'sh-1', text: 'Arena sanitaria para los 6 gatos (CATIO)', category: 'Mascotas', addedBy: 'josefa', status: 'pendiente', createdAt: today },
-        { id: 'sh-2', text: 'Frutas y verduras de la semana (Vega)', category: 'Vega / Verduras', addedBy: 'carolina', status: 'seleccionado', createdAt: today },
-        { id: 'sh-3', text: 'Alimento Matte (6) y Kal-El (2)', category: 'Mascotas', addedBy: 'helmut', status: 'pendiente', createdAt: today }
+        { id: 'sh-1', text: 'Arena sanitaria para los 6 gatos (CATIO)', category: 'Mascotas', addedBy: 'josefa', status: 'aprobado', approvedBy: 'carolina', createdAt: today },
+        { id: 'sh-2', text: 'Frutas y verduras de la semana (Vega)', category: 'Vega / Verduras', addedBy: 'carolina', status: 'aprobado', approvedBy: 'carolina', createdAt: today },
+        { id: 'sh-3', text: 'Alimento Matte (6) y Kal-El (2)', category: 'Mascotas', addedBy: 'maxi', status: 'propuesto', approvedBy: '', createdAt: today }
       ],
       incidents: []
     };
@@ -227,11 +293,22 @@
   }
 
   /**
-   * Genera las tareas exactas de un día según las 20 reglas y modos activos
+   * Busca si una tarea de fecha específica tiene delegación aceptada o pendiente
+   */
+  function findDelegation(state, dateKey, taskId) {
+    const list = (state.delegations || []).filter((d) => d.dateKey === dateKey && d.taskId === taskId);
+    const accepted = list.find((d) => d.status === 'accepted');
+    if (accepted) return accepted;
+    const pending = list.find((d) => d.status === 'pending');
+    return pending || null;
+  }
+
+  /**
+   * Genera las tareas exactas de un día según las 20 reglas, modos activos, mascotas y delegaciones aceptadas
    */
   function getTasksForDate(state, dateKey) {
     const d = parseDateKey(dateKey);
-    const dow = d.getDay(); // 0=Dom..6=Sáb
+    const dow = d.getDay();
     const dayNum = dayNumberEpoch(dateKey);
     const activeUsers = state.users.filter((u) => u.active);
     const activeIds = activeUsers.map((u) => u.id);
@@ -240,7 +317,7 @@
     const delegates = state.config.shiftDelegates || {};
     const tasks = [];
 
-    // Pool para mesa (todos excepto Carolina que cocina, o todos si hay pocos)
+    // Pool mesa
     const tablePool = activeIds.filter((id) => id !== 'carolina');
     const safePool = tablePool.length >= 2 ? tablePool : activeIds;
     const setIdx = ((dayNum % safePool.length) + safePool.length) % safePool.length;
@@ -258,7 +335,7 @@
       icon: '🍽️'
     });
 
-    // #2b Retirar y ordenar mesa
+    // #2b Retirar la mesa
     tasks.push({
       id: 'table_clear',
       ruleNum: 2,
@@ -282,14 +359,13 @@
       icon: '🍲'
     });
 
-    // #5 Aseo piso casa cada 2 días
+    // #5 Aseo piso cada 2 días
     if (dayNum % 2 === 0) {
-      const floorPool = activeIds;
-      const floorIdx = Math.floor(dayNum / 2) % floorPool.length;
+      const floorIdx = Math.floor(dayNum / 2) % activeIds.length;
       tasks.push({
         id: 'floor',
         ruleNum: 5,
-        assignee: floorPool[floorIdx],
+        assignee: activeIds[floorIdx],
         sector: 'Casa completa',
         titleEs: 'Aseo del piso de la casa (barrer / trapear)',
         titleEn: 'Clean house floors (sweep & mop)',
@@ -298,7 +374,7 @@
       });
     }
 
-    // #7 Sacar la basura (días de retiro)
+    // #7 Sacar basura
     if ((state.config.trashDays || [1, 3, 5]).includes(dow)) {
       const assignee = shift ? (delegates.trash || 'namon') : 'helmut';
       tasks.push({
@@ -314,21 +390,26 @@
       });
     }
 
-    // #8 Orden y aseo de habitación propia (todos los activos)
+    // #8 Habitaciones (Observación #2: Helmut y Carolina comparten dormitorio -> "Dejar la ropa ordenada")
     activeUsers.forEach((u) => {
+      const isMasterPair = u.id === 'helmut' || u.id === 'carolina';
       tasks.push({
         id: `room_${u.id}`,
         ruleNum: 8,
         assignee: u.id,
         sector: u.roomEs,
-        titleEs: `Orden y aseo de mi habitación (${u.name})`,
-        titleEn: `Tidy & clean my bedroom (${u.name})`,
+        titleEs: isMasterPair
+          ? `Dejar la ropa ordenada (Dormitorio Principal · ${u.name})`
+          : `Orden y aseo de mi habitación (${u.name})`,
+        titleEn: isMasterPair
+          ? `Keep clothes tidy (Master Bedroom · ${u.name})`
+          : `Tidy & clean my bedroom (${u.name})`,
         points: pts.room,
-        icon: '🛏️'
+        icon: isMasterPair ? '👕' : '🛏️'
       });
     });
 
-    // #9 Aseo Baño de Pasillo (semanal · solo Josefa, Maxi y Mabel si activa)
+    // #9 Baño de Pasillo (semanal · Josefa, Maxi y Mabel si activa)
     if (dow === (state.config.bathDay ?? 6)) {
       const bathPool = ['josefa', 'maxi', ...(state.config.mabelActiva ? ['mabel'] : [])].filter((id) => activeIds.includes(id));
       const weekIndex = Math.floor(dayNum / 7);
@@ -345,7 +426,7 @@
       });
     }
 
-    // #10 Living diario + #11 Control remoto TV + #12 Cierre ventanas atardecer
+    // #10 Living + #11 TV remote + #12 Ventanas atardecer
     const livingIdx = ((dayNum + 2) % activeIds.length + activeIds.length) % activeIds.length;
     const livingLead = activeIds[livingIdx];
     tasks.push({
@@ -379,28 +460,47 @@
       icon: '🪟'
     });
 
-    // #13 Comida y agua de Matte (6) y Kal-El (2)
+    // #13a Comida y agua Matte & Kal-El (Mascotas · CRÍTICA)
     const dogsAssignee = shift ? (delegates.dogs_food || 'maxi') : 'helmut';
     tasks.push({
       id: 'dogs_food',
       ruleNum: 13,
+      petType: 'dogs',
+      critical: true,
       assignee: activeIds.includes(dogsAssignee) ? dogsAssignee : activeIds[0],
-      sector: 'Mascotas',
-      titleEs: 'Comida y agua fresca para Matte y Kal-El',
-      titleEn: 'Food & fresh water for Matte & Kal-El',
+      sector: 'Mascotas · Perros',
+      titleEs: 'Comida y agua fresca para Matte (6) y Kal-El (2)',
+      titleEn: 'Food & fresh water for Matte (6) & Kal-El (2)',
       points: pts.dogs_food + (shift ? pts.shift_bonus : 0),
       delegated: shift,
       icon: '🐕'
     });
 
-    // #15 Limpieza patio desechos perros (cada 2 días)
+    // #13b Paseo diario de Matte y Kal-El (Observación #8)
+    const walkPool = activeIds.filter((id) => id !== 'carolina');
+    const walkBase = shift ? (delegates.dogs_walk || walkPool[dayNum % walkPool.length]) : walkPool[(dayNum + 1) % walkPool.length];
+    tasks.push({
+      id: 'dogs_walk',
+      ruleNum: 13,
+      petType: 'dogs',
+      assignee: activeIds.includes(walkBase) ? walkBase : activeIds[0],
+      sector: 'Mascotas · Perros',
+      titleEs: 'Paseo diario de Matte y Kal-El',
+      titleEn: 'Daily walk for Matte & Kal-El',
+      points: pts.dogs_walk || 15,
+      icon: '🦮'
+    });
+
+    // #15 Limpieza patio desechos perros (cada 2 días · Mascotas · CRÍTICA)
     if (dayNum % 2 === 1) {
       const yardAssignee = shift ? (delegates.dogs_yard || 'josefa') : 'helmut';
       tasks.push({
         id: 'dogs_yard',
         ruleNum: 15,
+        petType: 'dogs',
+        critical: true,
         assignee: activeIds.includes(yardAssignee) ? yardAssignee : activeIds[0],
-        sector: 'Patio',
+        sector: 'Mascotas · Patio',
         titleEs: 'Limpieza patio (desechos de Matte y Kal-El)',
         titleEn: 'Yard cleanup (Matte & Kal-El waste)',
         points: pts.dogs_yard + (shift ? pts.shift_bonus : 0),
@@ -409,7 +509,7 @@
       });
     }
 
-    // #16 Limpieza veredas semanal (Helmut)
+    // #16 Veredas semanal (Helmut)
     if (dow === (state.config.sidewalkDay ?? 6) && !shift) {
       tasks.push({
         id: 'sidewalk',
@@ -423,20 +523,37 @@
       });
     }
 
-    // #17 Areneros CATIO (6 gatos) — alternancia estricta día por medio Josefa ↔ Carolina
+    // #17 Areneros CATIO (6 gatos) — alternancia estricta día por medio Josefa ↔ Carolina (CRÍTICA)
     const catioUser = dayNum % 2 === 0 ? 'carolina' : 'josefa';
     tasks.push({
       id: 'catio',
       ruleNum: 17,
+      petType: 'cats',
+      critical: true,
       assignee: catioUser,
-      sector: 'CATIO (6 gatos)',
+      sector: 'Mascotas · CATIO',
       titleEs: 'Limpieza areneros del CATIO (6 gatos)',
       titleEn: 'Clean CATIO litter boxes (6 cats)',
       points: pts.catio,
       icon: '🐱'
     });
 
-    // #19 Día fijo de lavado de ropa
+    // #17b Comida y agua 6 gatos CATIO (Observación #8 · CRÍTICA)
+    const catFoodUser = dayNum % 2 === 0 ? 'josefa' : 'carolina';
+    tasks.push({
+      id: 'cats_food',
+      ruleNum: 17,
+      petType: 'cats',
+      critical: true,
+      assignee: catFoodUser,
+      sector: 'Mascotas · CATIO',
+      titleEs: 'Comida y agua fresca para los 6 gatos (CATIO)',
+      titleEn: 'Food & fresh water for the 6 CATIO cats',
+      points: pts.cats_food || 10,
+      icon: '🥣'
+    });
+
+    // #19 Día fijo lavado de ropa
     const laundryOwner = activeUsers.find((u) => Number(u.laundryDay) === dow);
     if (laundryOwner && !(laundryOwner.id === 'helmut' && shift)) {
       tasks.push({
@@ -458,6 +575,8 @@
         tasks.push({
           id: ct.id,
           ruleNum: 20,
+          petType: ct.petType || null,
+          critical: !!ct.critical,
           assignee: activeIds.includes(ct.assignee) ? ct.assignee : activeIds[0],
           sector: ct.sector || 'Extras',
           titleEs: ct.titleEs,
@@ -468,23 +587,87 @@
       }
     });
 
-    return tasks;
+    // Aplicar delegaciones entre usuarios (Observación #11: SOLO cambia responsable si status === 'accepted')
+    return tasks.map((task) => {
+      const del = findDelegation(state, dateKey, task.id);
+      if (del && del.status === 'accepted') {
+        return {
+          ...task,
+          originalAssignee: task.assignee,
+          assignee: del.toUser,
+          acceptedDelegation: del,
+          points: task.points + 15
+        };
+      }
+      if (del && del.status === 'pending') {
+        return {
+          ...task,
+          pendingDelegation: del
+        };
+      }
+      return task;
+    });
   }
 
   /**
-   * Historial inicial realista de últimos 12 días para que gráficos y rankings cobren vida desde el primer segundo
-   * (El admin puede presionar "Iniciar Semana Limpia" cuando comiencen oficialmente)
+   * Devuelve alertas críticas pendientes (hoy y ayer) + incidentes de orina de gatos abiertos
    */
+  function getCriticalAlerts(state, refDateKey) {
+    const today = refDateKey || toDateKey(new Date());
+    const yesterday = addDays(today, -1);
+    const alerts = [];
+
+    [yesterday, today].forEach((dk) => {
+      const tasks = getTasksForDate(state, dk).filter((t) => t.critical);
+      const bucket = state.completions[dk] || {};
+      tasks.forEach((task) => {
+        if (!(bucket[task.id] && bucket[task.id].done)) {
+          alerts.push({
+            kind: 'task',
+            dateKey: dk,
+            isYesterday: dk === yesterday,
+            task
+          });
+        }
+      });
+    });
+
+    (state.incidents || []).filter((i) => i.type === 'orina_gato' && !i.resolved).forEach((inc) => {
+      alerts.push({ kind: 'cat_incident', incident: inc });
+    });
+
+    return alerts;
+  }
+
+  /**
+   * Obtiene tareas atrasadas no completadas de un usuario en los últimos 7 días
+   */
+  function getOverdueTasksForUser(state, userId, refDateKey) {
+    const today = refDateKey || toDateKey(new Date());
+    const list = [];
+    for (let offset = 1; offset <= 7; offset++) {
+      const dk = addDays(today, -offset);
+      const bucket = state.completions[dk] || {};
+      const tasks = getTasksForDate(state, dk).filter((t) => t.assignee === userId);
+      tasks.forEach((task) => {
+        if (!(bucket[task.id] && bucket[task.id].done)) {
+          list.push({ dateKey: dk, task });
+        }
+      });
+    }
+    return list;
+  }
+
   function seedInitialHistory(state, todayKey) {
-    const rates = { helmut: 0.88, carolina: 0.94, josefa: 0.85, namon: 0.82, maxi: 0.78, mabel: 0.85 };
+    const rates = { helmut: 0.90, carolina: 0.95, josefa: 0.86, namon: 0.84, maxi: 0.80, mabel: 0.85 };
     for (let offset = 12; offset >= 1; offset--) {
       const dk = addDays(todayKey, -offset);
       const tasks = getTasksForDate(state, dk);
       state.completions[dk] = {};
       tasks.forEach((task, idx) => {
-        const threshold = rates[task.assignee] || 0.8;
+        const threshold = rates[task.assignee] || 0.82;
         const hash = ((dayNumberEpoch(dk) * 31 + idx * 17 + task.assignee.charCodeAt(0) * 13) % 100) / 100;
-        if (hash < threshold) {
+        if (hash < threshold || (offset === 1 && task.critical)) {
           state.completions[dk][task.id] = {
             done: true,
             taskId: task.id,
@@ -497,7 +680,6 @@
         }
       });
     }
-    // Un par de checks de hoy para dinamismo inicial
     const todayTasks = getTasksForDate(state, todayKey);
     state.completions[todayKey] = {};
     todayTasks.slice(0, 2).forEach((task) => {
@@ -513,18 +695,17 @@
     });
   }
 
-  /**
-   * Calcula métricas semanales, mensuales, rachas y medallas por usuario
-   */
   function computeStats(state, refDateKey) {
     const today = refDateKey || toDateKey(new Date());
     const weekDates = getWeekDates(today);
+    const weekKey = weekDates[0];
     const activeUsers = state.users.filter((u) => u.active);
     const statsByUser = {};
 
     activeUsers.forEach((u) => {
       statsByUser[u.id] = {
         user: u,
+        weekKey,
         weekDone: 0,
         weekTotal: 0,
         weekPoints: 0,
@@ -542,12 +723,10 @@
       };
     });
 
-    // Ventana últimos 30 días para % mensual y racha
     const dailyTrend = [];
     for (let offset = 29; offset >= 0; offset--) {
       const dk = addDays(today, -offset);
-      const isFuture = dk > today;
-      if (isFuture) continue;
+      if (dk > today) continue;
       const tasks = getTasksForDate(state, dk);
       const dayBucket = state.completions[dk] || {};
       const inWeek = weekDates.includes(dk);
@@ -568,7 +747,7 @@
           st.monthDone++;
           st.monthPoints += Number(rec.points || task.points);
           if (task.id === 'catio') st.catioCount++;
-          if (task.delegated) st.relevoCount++;
+          if (task.delegated || task.acceptedDelegation) st.relevoCount++;
           if (inWeek) {
             st.weekDone++;
             st.weekPoints += Number(rec.points || task.points);
@@ -579,7 +758,6 @@
         }
       });
 
-      // Bonus especiales del día (taller cocina, incidentes gatos)
       Object.keys(dayBucket).forEach((k) => {
         if (k.startsWith('bonus_')) {
           const rec = dayBucket[k];
@@ -606,7 +784,6 @@
       }
     }
 
-    // Calcular racha actual por usuario
     activeUsers.forEach((u) => {
       const st = statsByUser[u.id];
       let streak = 0;
@@ -616,46 +793,49 @@
         if (!myTasks.length) continue;
         const bucket = state.completions[dk] || {};
         const doneCount = myTasks.filter((t) => bucket[t.id] && bucket[t.id].done).length;
-        if (offset === 0 && doneCount === 0) continue; // hoy recién comienza
+        if (offset === 0 && doneCount === 0) continue;
         if (doneCount >= Math.ceil(myTasks.length * 0.7)) streak++;
         else break;
       }
       st.streak = streak;
       st.weekPct = st.weekTotal ? Math.round((st.weekDone / st.weekTotal) * 100) : 100;
       st.monthPct = st.monthTotal ? Math.round((st.monthDone / st.monthTotal) * 100) : 100;
+      st.canClaimWeeklyTicket = st.weekTotal > 0 && st.weekPct === 100 && !(u.claimedWeeks || []).includes(weekKey);
 
-      // Bonificación racha / semana estrella
       if (st.streak >= 3) st.weekPoints += 10;
       if (st.weekPct >= 90 && st.weekDone >= 3) st.weekPoints += 25;
     });
 
-    // Ordenar ranking
     const ranked = Object.values(statsByUser).sort((a, b) => b.weekPoints - a.weekPoints || b.weekPct - a.weekPct);
     ranked.forEach((st, idx) => {
       st.rank = idx + 1;
       if (idx === 0 && st.weekPoints > 0) st.badges.push({ icon: '🏆', es: 'Líder Semanal', en: 'Weekly Leader' });
-      if (st.streak >= 3) st.badges.push({ icon: '🔥', es: `Racha ${st.streak} días`, en: `${st.streak}-Day Streak` });
-      if (st.weekPct >= 85) st.badges.push({ icon: '✨', es: 'Casa Brillante', en: 'Sparkling Home' });
+      if (st.weekPct === 100 && st.weekTotal > 0) st.badges.push({ icon: '🎟️', es: 'Semana 100% Ticket', en: '100% Ticket Week' });
+      if (st.streak >= 3) st.badges.push({ icon: '🔥', es: `Racha ${st.streak}d`, en: `${st.streak}d Streak` });
       if (st.relevoCount > 0) st.badges.push({ icon: '🤝', es: 'Relevo Estrella', en: 'Shift Hero' });
-      if (st.catioCount >= 2 || st.catRescues > 0) st.badges.push({ icon: '🐱', es: 'Heroína del Catio', en: 'Catio Hero' });
-      if (st.user.id === 'carolina') st.badges.push({ icon: '🧁', es: 'Chef & Taller Pro', en: 'Chef & Studio Pro' });
-      if (st.user.id === 'helmut') st.badges.push({ icon: '🐾', es: 'Guardián Matte & Kal-El', en: 'Matte & Kal-El Guardian' });
+      if (st.catioCount >= 2 || st.catRescues > 0) st.badges.push({ icon: '🐱', es: 'Heroína Catio', en: 'Catio Hero' });
+      if (st.user.id === 'carolina') st.badges.push({ icon: '🧁', es: 'Chef & Taller', en: 'Chef & Studio' });
+      if (st.user.id === 'helmut') st.badges.push({ icon: '🐾', es: 'Guardián Perros', en: 'Dog Guardian' });
     });
 
-    return { ranked, byUser: statsByUser, dailyTrend, weekDates };
+    return { ranked, byUser: statsByUser, dailyTrend, weekDates, weekKey };
   }
 
   window.CASA_DATA = {
     OFFICIAL_RULES_20,
     DEFAULT_POINTS,
+    DEFAULT_REWARD_CATALOG,
     toDateKey,
     parseDateKey,
     addDays,
     dayNumberEpoch,
     getWeekStartKey,
     getWeekDates,
+    migrateState,
     createDefaultState,
     getTasksForDate,
+    getCriticalAlerts,
+    getOverdueTasksForUser,
     computeStats
   };
 })();
