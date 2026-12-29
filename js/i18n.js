@@ -78,10 +78,15 @@ window.I18N = {
 
     // Pets module
     petsTitle: 'Control de Mascotas — Perros y CATIO',
-    petsSub: 'Seguimiento dedicado de Matte (6), Kal-El (2) y los 6 gatos del CATIO.',
-    dogsSectionTitle: '🐶 Matte (6 años) y Kal-El (2 años)',
-    catsSectionTitle: '🐱 6 Gatos en el CATIO',
+    petsSub: 'Comidas (Mañana / Mediodía / Tarde), paseos con estado emocional y 3 areneros con notas automáticas a compras.',
+    dogsSectionTitle: 'Matte y Kal-El (2 Perritos)',
+    catsSectionTitle: '6 Gatos del CATIO y Areneros',
     petHistoryTitle: '📋 Últimos 7 días de cuidado de mascotas',
+    walkIndexLabel: 'Índice semanal de paseos:',
+    addNoteBtn: '📝 Nota',
+    litterNoteModalTitle: '📝 Nota de Arenero / Suministros',
+    litterNotePlaceholder: 'Ej: Se terminaron las bolsas / Falta arena sanitaria...',
+    autoShopCheckbox: '🛒 Agregar automáticamente a la Lista de Compras (Mascotas)',
     logWalkBtn: '🦮 Registrar Paseo de Perros (+15 pts)',
     walkDoneToday: 'Paseo de Matte y Kal-El registrado hoy ✓',
 
@@ -247,10 +252,15 @@ window.I18N = {
     rulePrefix: 'Rule',
 
     petsTitle: 'Pet Care Control — Dogs & CATIO',
-    petsSub: 'Dedicated tracking for Matte (6), Kal-El (2), and the 6 CATIO cats.',
-    dogsSectionTitle: '🐶 Matte (6 yrs) & Kal-El (2 yrs)',
-    catsSectionTitle: '🐱 6 Cats in the CATIO',
+    petsSub: 'Meals (Morning / Noon / Evening), walk mood tracker, and 3 separate litter boxes with auto-shopping notes.',
+    dogsSectionTitle: 'Matte & Kal-El (2 Dogs)',
+    catsSectionTitle: '6 CATIO Cats & Litter Boxes',
     petHistoryTitle: '📋 Last 7 Days of Pet Care',
+    walkIndexLabel: 'Weekly dog walk index:',
+    addNoteBtn: '📝 Note',
+    litterNoteModalTitle: '📝 Litter Box / Supplies Note',
+    litterNotePlaceholder: 'e.g., Out of trash bags / Need cat litter...',
+    autoShopCheckbox: '🛒 Automatically add to Shopping List (Pets)',
     logWalkBtn: '🦮 Log Dog Walk (+15 pts)',
     walkDoneToday: 'Matte & Kal-El walk logged today ✓',
 
