@@ -208,10 +208,13 @@
       error: { cls: 'error', text: window.t('syncError') }
     };
     const info = map[status] || map.local;
+    const curUser = getUser(currentUserId);
+    const showSync = isSuperAdmin(curUser);
     ['topbar-sync', 'login-sync-badge'].forEach((id) => {
       const el = document.getElementById(id);
       if (el) {
-        el.className = `sync-pill ${info.cls}`;
+        const hideCls = (id === 'topbar-sync' && !showSync) ? ' hidden' : '';
+        el.className = `sync-pill superadmin-only ${info.cls}${hideCls}`;
         el.textContent = info.text;
       }
     });
@@ -1235,7 +1238,7 @@
                   <strong style="font-size:14px;display:block;">${esc(window.APP_LANG === 'en' ? (rw.titleEn || rw.titleEs) : rw.titleEs)}</strong>
                   <small style="color:var(--ink-soft);font-weight:700;">${cost} ${cost === 1 ? 'Ticket 🎟️' : 'Tickets 🎟️'}</small>
                   <button type="button" class="${myTickets >= cost ? 'btn-primary' : 'btn-secondary'}" style="width:100%;" data-redeem-rw="${rw.id}" ${myTickets < cost ? 'disabled style="opacity:0.55;cursor:not-allowed;width:100%;"' : ''}>
-                    🎟️ ${window.t('redeemBtn')}
+                    🎟️ ${window.APP_LANG === 'en' ? `Redeem ${cost} ${cost === 1 ? 'Ticket' : 'Tickets'}` : `Canjear ${cost} ${cost === 1 ? 'Ticket' : 'Tickets'}`}
                   </button>
                 </div>
               `;
