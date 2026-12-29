@@ -826,3 +826,58 @@ button { cursor: pointer; border: none; background: none; }
 .orange-zoom-1 { animation: catZoom1 1.6s ease-in-out infinite; }
 .orange-zoom-2 { animation: catZoom2 1.35s ease-in-out infinite 0.3s; }
 .orange-zoom-3 { animation: catZoom3 1.45s ease-in-out infinite 0.55s; }
+
+/* ---------- Marcha Blanca (Beta Feedback Box & Pill) ---------- */
+.beta-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--info-soft);
+  color: var(--info);
+  border: 1px solid rgba(42, 99, 140, 0.28);
+  font-size: 12px;
+  font-weight: 800;
+  transition: background 0.15s, transform 0.15s;
+}
+.beta-pill:hover { background: #d6eaf7; transform: translateY(-1px); }
+
+.beta-card {
+  background: linear-gradient(180deg, #F3F9FD, #FFFFFF);
+  border: 1.5px solid #B5D5EC;
+}
+
+.beta-cat-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.beta-cat-chip {
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1.5px solid var(--border-strong);
+  background: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink-soft);
+  transition: all 0.14s;
+}
+.beta-cat-chip.active {
+  background: var(--info);
+  border-color: var(--info);
+  color: #fff;
+}
+
+.beta-item {
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: #fff;
+  border: 1px solid #DCEAF4;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 13px;
+}
