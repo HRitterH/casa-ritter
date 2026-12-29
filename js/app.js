@@ -245,6 +245,7 @@
       }
       pendingLoginUser = null;
       adminShowOthers = false;
+      currentView = 'today';
       document.getElementById('pin-panel').classList.add('hidden');
       enterApp();
     } else {
@@ -295,19 +296,27 @@
       weekday: 'short', day: 'numeric', month: 'short'
     });
 
-    // 1. Critical Alerts Bar (Areneros CATIO, Comida Perros, Patio, Orina Gatos)
+    // 1. Critical Alerts Bar compacta (agrupa areneros y comidas 3x para mantener barra limpia en móvil)
     const criticals = window.CASA_DATA.getCriticalAlerts(state, todayKey);
     const critBar = document.getElementById('critical-alert-bar');
     if (criticals.length) {
-      const summary = criticals.slice(0, 3).map((c) => {
-        if (c.kind === 'cat_incident') return `🐱 ${esc(c.incident.title)}`;
-        const who = getUser(c.task.assignee)?.name || c.task.assignee;
-        const tName = window.APP_LANG === 'en' ? c.task.titleEn : c.task.titleEs;
-        return `${c.task.icon} ${esc(tName)} (${esc(who)}${c.isYesterday ? (window.APP_LANG === 'en' ? ' · Yesterday' : ' · Ayer') : ''})`;
-      }).join(' · ');
-      const extra = criticals.length > 3 ? ` (+${criticals.length - 3})` : '';
+      const todayCrits = criticals.filter((c) => c.kind === 'task' && !c.isYesterday);
+      const yestCrits = criticals.filter((c) => c.kind === 'task' && c.isYesterday);
+      const catIncs = criticals.filter((c) => c.kind === 'cat_incident');
+      const parts = [];
+      if (catIncs.length) parts.push(`🚨 ${catIncs.length} ${window.APP_LANG === 'en' ? 'cat urine alert' : 'alerta orina gato'}`);
+      const litterPend = todayCrits.filter((c) => c.task.isLitterBox);
+      if (litterPend.length) parts.push(`🧼 ${window.APP_LANG === 'en' ? 'Litter boxes' : 'Areneros'} (${3 - litterPend.length}/3)`);
+      const dogMealPend = todayCrits.filter((c) => c.task.id.startsWith('dogs_food_'));
+      if (dogMealPend.length) parts.push(`🥣 ${window.APP_LANG === 'en' ? 'Dog meals' : 'Comida perros'} (${3 - dogMealPend.length}/3)`);
+      const catMealPend = todayCrits.filter((c) => c.task.id.startsWith('cats_food_'));
+      if (catMealPend.length) parts.push(`🍽️ ${window.APP_LANG === 'en' ? 'Cat meals' : 'Comida gatos'} (${3 - catMealPend.length}/3)`);
+      const yardPend = todayCrits.find((c) => c.task.id === 'dogs_yard');
+      if (yardPend) parts.push(`🌱 ${window.APP_LANG === 'en' ? 'Dog yard' : 'Patio perros'}`);
+      if (yestCrits.length) parts.push(`⏪ ${yestCrits.length} ${window.APP_LANG === 'en' ? 'from yesterday' : 'de ayer'}`);
+
       critBar.innerHTML = `
-        <span><strong>${window.t('criticalBannerTitle')}</strong> ${summary}${extra}</span>
+        <span><strong>${window.t('criticalBannerTitle')}</strong> ${parts.join(' · ')}</span>
         <button type="button" class="critical-bar-btn" id="crit-goto-pets">${window.APP_LANG === 'en' ? 'Go to Pets →' : 'Ir a Mascotas →'}</button>
       `;
       critBar.classList.remove('hidden');
@@ -638,11 +647,12 @@
           ` : ''}
 
           <section class="card">
-            <h3 class="section-title" style="font-size:16px;margin-bottom:8px;">📌 ${window.t('quickRulesTitle')}</h3>
-            <div style="display:flex;flex-direction:column;gap:7px;font-size:12.5px;color:var(--ink-soft);">
+            <h3 class="section-title" style="font-size:16px;margin-bottom:8px;">🐾 ${window.APP_LANG === 'en' ? 'Pets Mood Live' : 'Estado Mascotas en Vivo'}</h3>
+            ${window.CASA_PETS.renderDogsScene(window.CASA_DATA.computeDogWalkIndex(state, todayKey).pct, window.APP_LANG)}
+            <div style="display:flex;flex-direction:column;gap:6px;font-size:12.5px;color:var(--ink-soft);">
               <div>📺 ${window.t('tvRemoteRule')}</div>
               <div>🪟 ${window.t('windowsRule')}</div>
-              <button type="button" id="btn-goto-pets-card" class="btn-secondary" style="margin-top:6px;width:100%;">🐾 ${window.APP_LANG === 'en' ? 'Open Pet Care Control' : 'Ir a Control de Mascotas'}</button>
+              <button type="button" id="btn-goto-pets-card" class="btn-primary" style="margin-top:6px;width:100%;">🐾 ${window.APP_LANG === 'en' ? 'Open Dogs & 6 Cats Control' : 'Abrir Control Perros y 6 Gatos'}</button>
             </div>
           </section>
         </div>
@@ -711,6 +721,9 @@
     const isMine = viewer && task.assignee === viewer.id;
     const pendDel = task.pendingDelegation;
     const pendTarget = pendDel ? getUser(pendDel.toUser) : null;
+    const boxNote = task.allowNote
+      ? (state.petNotes || []).slice().reverse().find((n) => n.dateKey === dateKey && n.taskId === task.id)
+      : null;
 
     return `
       <div class="task-item ${done ? 'done' : ''} ${task.delegated || task.acceptedDelegation ? 'delegated' : ''} ${task.critical && !done ? 'critical-pending' : ''}">
@@ -727,6 +740,12 @@
             ${task.acceptedDelegation ? `<span class="tag-pill relevo">🤝 ${window.APP_LANG === 'en' ? 'Accepted cover' : 'Relevo aceptado'}</span>` : ''}
             <span>${esc(task.sector)}</span>
           </div>
+          ${boxNote ? `
+            <div class="litter-note-pill">
+              📝 <strong>${esc(boxNote.note)}</strong>
+              ${boxNote.addedToShopping ? ` · <span style="color:var(--ok);font-weight:800;">🛒 ${window.APP_LANG === 'en' ? 'Added to Shopping' : 'Enviado a Compras'}</span>` : ''}
+            </div>
+          ` : ''}
           ${pendDel && !done ? `
             <div class="delegation-banner">
               <span>${window.t('delegationPendingSent')} <strong>${esc(pendTarget?.name || pendDel.toUser)}</strong> ${window.t('delegationStillYours')}</span>
@@ -736,6 +755,7 @@
         </div>
         <div class="task-right">
           <span class="pts-badge tabular">+${task.points} pts</span>
+          ${task.allowNote ? `<button type="button" class="btn-ghost-sm" data-open-note="${esc(task.id)}" data-note-date="${dateKey}">${window.t('addNoteBtn')}</button>` : ''}
           ${(!done && isMine && !pendDel) ? `
             <button type="button" class="btn-ghost-sm" data-open-delegate="${esc(task.id)}" data-del-date="${dateKey}">${window.t('delegateBtn')}</button>
           ` : ''}
@@ -783,6 +803,10 @@
       btn.addEventListener('click', () => openDelegateModal(btn.dataset.openDelegate, btn.dataset.delDate));
     });
 
+    container.querySelectorAll('[data-open-note]').forEach((btn) => {
+      btn.addEventListener('click', () => openLitterNoteModal(btn.dataset.openNote, btn.dataset.noteDate));
+    });
+
     container.querySelectorAll('[data-cancel-del]').forEach((btn) => {
       btn.addEventListener('click', async () => {
         state.delegations = (state.delegations || []).filter((d) => d.id !== btn.dataset.cancelDel);
@@ -792,7 +816,7 @@
     });
   }
 
-  /* ---------- VIEW 2: CONTROL DE MASCOTAS (Observación #8) ---------- */
+  /* ---------- VIEW 2: CONTROL DE MASCOTAS (Escenas animadas + 3 comidas + 3 areneros + índice paseos) ---------- */
   function renderPetsView(container) {
     const user = getUser(currentUserId);
     const todayKey = window.CASA_DATA.toDateKey(new Date());
@@ -802,20 +826,22 @@
     const catTasks = allTasks.filter((t) => t.petType === 'cats');
     const openCatAlerts = (state.incidents || []).filter((i) => i.type === 'orina_gato' && !i.resolved);
 
+    const walkIdx = window.CASA_DATA.computeDogWalkIndex(state, todayKey);
     const dayNum = window.CASA_DATA.dayNumberEpoch(selectedDate);
     const catioTodayWho = dayNum % 2 === 0 ? 'Carolina' : 'Josefa';
     const catioTmrwWho = (dayNum + 1) % 2 === 0 ? 'Carolina' : 'Josefa';
+    const recentNotes = (state.petNotes || []).slice(-5).reverse();
 
-    // Historial 7 días mascotas
+    // Historial 7 días mascotas (agrupado limpio 3/3 para comidas y areneros)
     const last7 = [];
     for (let i = 6; i >= 0; i--) last7.push(window.CASA_DATA.addDays(todayKey, -i));
-    const petRows = [
-      { id: 'catio', label: '🐱 Areneros CATIO' },
-      { id: 'cats_food', label: '🥣 Comida 6 Gatos' },
-      { id: 'dogs_food', label: '🐕 Comida Matte & Kal-El' },
-      { id: 'dogs_walk', label: '🦮 Paseo Perros' },
-      { id: 'dogs_yard', label: '🌱 Patio Perros' }
-    ];
+    const countGroup = (dk, ids) => {
+      const b = state.completions[dk] || {};
+      const done = ids.filter((id) => b[id] && b[id].done).length;
+      if (done === ids.length) return `<span style="color:var(--ok);font-weight:800;">${done}/${ids.length} ✅</span>`;
+      if (done > 0) return `<span style="color:var(--warn);font-weight:700;">${done}/${ids.length} ⏳</span>`;
+      return dk === todayKey ? '0/3 ⏳' : '<span style="color:var(--danger)">0/3 ⚠️</span>';
+    };
 
     container.innerHTML = `
       <div class="bento-grid">
@@ -829,9 +855,26 @@
             <div class="section-head">
               <div>
                 <h3 class="section-title">${window.t('dogsSectionTitle')}</h3>
-                <p class="section-sub">${state.config.helmutEnTurno ? '✈️ Relevo activo (Helmut en Turno)' : 'Alimentación, paseos diarios y limpieza de patio'}</p>
+                <p class="section-sub">${state.config.helmutEnTurno ? '✈️ Relevo activo (Helmut en Turno)' : (window.APP_LANG === 'en' ? 'Golden (smaller) & Beige (tall & slim)' : 'Golden más pequeño y Beige flaco y alto')}</p>
               </div>
             </div>
+
+            <!-- Escena animada 2 perritos según índice de paseos -->
+            ${window.CASA_PETS.renderDogsScene(walkIdx.pct, window.APP_LANG)}
+
+            <!-- Medidor Índice de Paseos -->
+            <div class="walk-meter-box">
+              <div style="flex:1;">
+                <div style="display:flex;justify-content:space-between;font-weight:700;margin-bottom:4px;">
+                  <span>🦮 ${window.t('walkIndexLabel')} <strong>${walkIdx.pct}%</strong> (${walkIdx.done}/${walkIdx.total})</span>
+                  <small style="color:var(--ink-muted);">&lt;50% 😢 · &lt;75% ⚡ · 100% 💖</small>
+                </div>
+                <div class="progress-track light">
+                  <div class="progress-fill brand" style="width:${walkIdx.pct}%;background:${walkIdx.pct < 50 ? '#78899C' : (walkIdx.pct < 75 ? '#D97736' : '#1E7E57')}"></div>
+                </div>
+              </div>
+            </div>
+
             <div class="task-list">
               ${dogTasks.map((tk) => renderTaskRow(tk, selectedDate, bucket, user)).join('')}
             </div>
@@ -843,13 +886,29 @@
             <div class="section-head">
               <div>
                 <h3 class="section-title">${window.t('catsSectionTitle')}</h3>
-                <p class="section-sub">Hoy areneros: <strong>${catioTodayWho}</strong> · Mañana: <strong>${catioTmrwWho}</strong></p>
+                <p class="section-sub">${window.APP_LANG === 'en' ? 'Litter boxes today:' : 'Areneros hoy:'} <strong>${catioTodayWho}</strong> · ${window.APP_LANG === 'en' ? 'Tomorrow:' : 'Mañana:'} <strong>${catioTmrwWho}</strong></p>
               </div>
               <button type="button" id="pets-cat-alert-btn" class="btn-danger">🚨 ${window.t('catAlertShort')}</button>
             </div>
+
+            <!-- Escena animada 6 gatos del CATIO jugando -->
+            ${window.CASA_PETS.renderCatsScene(window.APP_LANG)}
+
             <div class="task-list">
               ${catTasks.map((tk) => renderTaskRow(tk, selectedDate, bucket, user)).join('')}
             </div>
+
+            ${recentNotes.length ? `
+              <div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--border);">
+                <strong style="font-size:12.5px;display:block;margin-bottom:6px;">📝 ${window.APP_LANG === 'en' ? 'Recent Litter Box Notes' : 'Notas recientes de areneros'}</strong>
+                ${recentNotes.map((n) => `
+                  <div class="litter-note-pill">
+                    <span>${n.dateKey} · <strong>${esc(n.boxLabel)}:</strong> ${esc(n.note)}</span>
+                    ${n.addedToShopping ? ' · <strong style="color:var(--ok);">🛒 Compras</strong>' : ''}
+                  </div>
+                `).join('')}
+              </div>
+            ` : ''}
 
             ${openCatAlerts.length ? `
               <div style="margin-top:12px;padding:12px;border-radius:15px;background:var(--danger-soft);border:1px solid #E98990;">
@@ -876,18 +935,34 @@
                 </tr>
               </thead>
               <tbody>
-                ${petRows.map((row) => `
-                  <tr>
-                    <td>${row.label}</td>
-                    ${last7.map((dk) => {
-                      const dTasks = window.CASA_DATA.getTasksForDate(state, dk);
-                      const exists = dTasks.some((t) => t.id === row.id);
-                      if (!exists) return '<td style="color:var(--ink-muted)">—</td>';
-                      const done = !!(state.completions[dk] && state.completions[dk][row.id]?.done);
-                      return `<td>${done ? '✅' : (dk === todayKey ? '⏳' : '⚠️')}</td>`;
-                    }).join('')}
-                  </tr>
-                `).join('')}
+                <tr>
+                  <td>🧼 Areneros (2 CATIO + 1 Int.)</td>
+                  ${last7.map((dk) => `<td>${countGroup(dk, ['catio_box_1', 'catio_box_2', 'cat_box_indoor'])}</td>`).join('')}
+                </tr>
+                <tr>
+                  <td>🥣 Comida 6 Gatos (AM/Med/Tar)</td>
+                  ${last7.map((dk) => `<td>${countGroup(dk, ['cats_food_am', 'cats_food_noon', 'cats_food_pm'])}</td>`).join('')}
+                </tr>
+                <tr>
+                  <td>🍽️ Comida Perros (AM/Med/Tar)</td>
+                  ${last7.map((dk) => `<td>${countGroup(dk, ['dogs_food_am', 'dogs_food_noon', 'dogs_food_pm'])}</td>`).join('')}
+                </tr>
+                <tr>
+                  <td>🦮 Paseo Matte &amp; Kal-El</td>
+                  ${last7.map((dk) => {
+                    const done = !!(state.completions[dk] && state.completions[dk].dogs_walk?.done);
+                    return `<td>${done ? '✅' : (dk === todayKey ? '⏳' : '⚠️')}</td>`;
+                  }).join('')}
+                </tr>
+                <tr>
+                  <td>🌱 Patio Perros (cada 2 días)</td>
+                  ${last7.map((dk) => {
+                    const exists = window.CASA_DATA.getTasksForDate(state, dk).some((t) => t.id === 'dogs_yard');
+                    if (!exists) return '<td style="color:var(--ink-muted)">—</td>';
+                    const done = !!(state.completions[dk] && state.completions[dk].dogs_yard?.done);
+                    return `<td>${done ? '✅' : (dk === todayKey ? '⏳' : '⚠️')}</td>`;
+                  }).join('')}
+                </tr>
               </tbody>
             </table>
           </div>
@@ -2056,6 +2131,87 @@
     document.getElementById('m-close').addEventListener('click', closeModal);
     card.querySelectorAll('[data-jump]').forEach((b) => {
       b.addEventListener('click', () => { closeModal(); switchView(b.dataset.jump); });
+    });
+  }
+
+  /* ---------- Modal Nota de Arenero + Auto-registro en Lista de Compras ---------- */
+  function openLitterNoteModal(taskId, dateKey) {
+    const user = getUser(currentUserId);
+    const task = window.CASA_DATA.getTasksForDate(state, dateKey).find((x) => x.id === taskId);
+    if (!task) return;
+    const boxLabel = window.APP_LANG === 'en' ? task.titleEn : task.titleEs;
+    const card = document.getElementById('modal-card');
+    card.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <h3 class="section-title">${window.t('litterNoteModalTitle')}</h3>
+        <button type="button" id="m-close" class="btn-ghost-sm">✕</button>
+      </div>
+      <p class="section-sub" style="margin-bottom:12px;">
+        <strong>🧼 ${esc(boxLabel)}</strong> (${dateKey})<br/>
+        ${window.APP_LANG === 'en'
+          ? 'If you mention missing supplies (e.g. "out of bags", "need litter"), it is automatically added to the Shopping List!'
+          : 'Si anotas que falta algún insumo (ej. "se terminaron las bolsas", "falta arena"), ¡se agrega automáticamente a la Lista de Compras!'}
+      </p>
+      <form id="litter-note-form" style="display:flex;flex-direction:column;gap:10px;">
+        <textarea id="ln-text" class="textarea-field" rows="3" placeholder="${esc(window.t('litterNotePlaceholder'))}" required></textarea>
+        <label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;padding:8px 10px;border-radius:12px;background:var(--bg);border:1px solid var(--border);cursor:pointer;">
+          <input type="checkbox" id="ln-autoshop" checked />
+          <span>${window.t('autoShopCheckbox')}</span>
+        </label>
+        <div style="display:flex;justify-content:flex-end;gap:8px;">
+          <button type="button" id="m-cancel" class="btn-secondary">${window.APP_LANG === 'en' ? 'Cancel' : 'Cancelar'}</button>
+          <button type="submit" class="btn-primary">💾 ${window.APP_LANG === 'en' ? 'Save Note' : 'Guardar Nota'}</button>
+        </div>
+      </form>
+    `;
+    document.getElementById('modal-backdrop').classList.remove('hidden');
+    document.getElementById('m-close').addEventListener('click', closeModal);
+    document.getElementById('m-cancel').addEventListener('click', closeModal);
+
+    const textEl = document.getElementById('ln-text');
+    const chkEl = document.getElementById('ln-autoshop');
+    textEl.addEventListener('input', () => {
+      if (window.CASA_DATA.isShoppingNote(textEl.value)) {
+        chkEl.checked = true;
+      }
+    });
+
+    document.getElementById('litter-note-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const noteText = textEl.value.trim();
+      if (!noteText) return;
+      const shouldShop = chkEl.checked || window.CASA_DATA.isShoppingNote(noteText);
+      state.petNotes = state.petNotes || [];
+      state.petNotes.push({
+        id: 'pn-' + Date.now(),
+        dateKey,
+        taskId,
+        boxLabel: task.titleEs,
+        note: noteText,
+        authorId: user.id,
+        addedToShopping: shouldShop,
+        createdAt: new Date().toISOString()
+      });
+
+      if (shouldShop) {
+        const adminFlag = isAdmin(user);
+        state.shopping.unshift({
+          id: 'sh-' + Date.now(),
+          text: `${noteText} (${task.sector})`,
+          category: 'Mascotas',
+          addedBy: user.id,
+          status: adminFlag ? 'aprobado' : 'propuesto',
+          approvedBy: adminFlag ? user.id : '',
+          createdAt: dateKey
+        });
+      }
+
+      closeModal();
+      await persist(true);
+      showToast(shouldShop
+        ? (window.APP_LANG === 'en' ? '📝 Note saved & 🛒 automatically added to Shopping List!' : '📝 Nota guardada y 🛒 agregada automáticamente a Lista de Compras!')
+        : window.t('savedOk'));
+      renderApp();
     });
   }
 
