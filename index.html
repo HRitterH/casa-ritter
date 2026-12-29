@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="es" data-theme="bosque">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
@@ -9,7 +9,7 @@
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%23154739'/%3E%3Cpath d='M32 13L12 29h6v21h11V37h6v13h11V29h6L32 13z' fill='%23F6F3EC'/%3E%3Ccircle cx='46' cy='19' r='6' fill='%23D97736'/%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="css/styles.css" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js" defer></script>
 </head>
@@ -17,7 +17,7 @@
   <!-- Profile / PIN Login Screen (one-time per device) -->
   <div id="login-overlay" class="login-overlay" aria-modal="true" role="dialog">
     <div class="login-shell">
-      <div class="login-header">
+      <div class="login-header centered-login-head">
         <div class="brand-mark">
           <span class="brand-emblem">🏠</span>
           <div>
@@ -31,7 +31,7 @@
         </div>
       </div>
 
-      <p class="login-subtitle" data-i18n="loginSubtitle">Ingresa una sola vez: tu perfil quedará guardado automáticamente en este dispositivo.</p>
+      <p class="login-subtitle text-center" data-i18n="loginSubtitle">Ingresa una sola vez: completa tus datos y tu perfil quedará guardado en este dispositivo.</p>
 
       <div id="profile-grid" class="profile-grid"></div>
 
@@ -44,18 +44,17 @@
           </div>
           <button type="button" id="pin-cancel" class="btn-ghost-sm" data-i18n="changeUser">Cambiar</button>
         </div>
-        <label class="pin-label" for="pin-input" data-i18n="enterPin">Ingresa tu PIN de 4 dígitos</label>
+        <label class="pin-label text-center" for="pin-input" data-i18n="enterPin">Ingresa tu PIN de 4 dígitos</label>
         <div class="pin-input-row">
           <input id="pin-input" type="password" inputmode="numeric" maxlength="4" placeholder="••••" autocomplete="off" />
           <button type="button" id="pin-submit" class="btn-primary" data-i18n="enterBtn">Entrar y recordar perfil</button>
         </div>
-        <p id="pin-error" class="pin-error hidden"></p>
-        <p id="pin-hint" class="pin-hint"></p>
+        <p id="pin-error" class="pin-error text-center hidden"></p>
+        <p id="pin-hint" class="pin-hint text-center"></p>
       </div>
 
-      <div class="login-footer">
-        <span class="sync-pill" id="login-sync-badge">● Local</span>
-        <span class="footer-note" data-i18n="petsTagline">Matte · Kal-El · 6 Gatos Catio · Taller 20 m²</span>
+      <div class="login-footer centered-footer">
+        <span class="footer-note" data-i18n="petsTagline">Matte · Kal-El · 6 Gatos Catio · Taller 20 m² · Marcha Blanca 29 Dic</span>
       </div>
     </div>
   </div>
@@ -68,7 +67,7 @@
         <div class="sidebar-logo" title="Casa Ritter">🏠</div>
         <div class="sidebar-brand-text">
           <strong>Casa Ritter</strong>
-          <small data-i18n="homeEdition">Hogar 2026</small>
+          <small data-i18n="homeEdition">Marcha Blanca</small>
         </div>
       </div>
 
@@ -108,7 +107,7 @@
           <span id="sidebar-avatar" class="avatar-sm"></span>
           <div class="sidebar-user-meta">
             <strong id="sidebar-username"></strong>
-            <small data-i18n="switchProfile">Perfil y foto</small>
+            <small data-i18n="switchProfile">Perfil, foto y color</small>
           </div>
         </button>
       </div>
@@ -116,27 +115,34 @@
 
     <!-- Main Workspace -->
     <div class="main-wrap">
-      <!-- Sticky Topbar + Critical Alert + Context Filters (Observación #6 y #7) -->
+      <!-- Sticky Topbar + Critical Alert + Context Filters -->
       <div class="sticky-header">
         <header class="topbar">
           <div class="topbar-left">
-            <button type="button" id="mobile-profile-btn" class="mobile-user-chip" title="Mi perfil y foto">
+            <button type="button" id="mobile-profile-btn" class="mobile-user-chip" title="Mi perfil, foto y color">
               <span id="topbar-avatar" class="avatar-xs"></span>
               <span id="topbar-username"></span>
             </button>
             <div class="topbar-date-block">
               <span id="topbar-date" class="topbar-date"></span>
-              <span id="topbar-sync" class="sync-pill" title="Estado de sincronización">● Local</span>
+              <span id="topbar-sync" class="sync-pill superadmin-only" title="Estado de sincronización">● Local</span>
             </div>
           </div>
 
           <div class="topbar-right">
+            <select id="topbar-theme-select" class="theme-select-mini" aria-label="Paleta de colores" title="Cambiar paleta de colores">
+              <option value="bosque">🌿 Bosque</option>
+              <option value="azul_gris">🌊 Azul y Gris</option>
+              <option value="rosa">🌸 Rosa</option>
+              <option value="lavanda">💜 Lavanda</option>
+              <option value="terracota">☀️ Terracota</option>
+            </select>
             <button type="button" id="btn-notif-bell" class="icon-pill notif-btn" title="Pendientes / Avisos">
               <span>🔔</span>
               <span id="notif-count" class="notif-badge hidden">0</span>
             </button>
             <button type="button" id="btn-wa-quick" class="icon-pill admin-only mobile-only-flex" title="Reporte WhatsApp">💬</button>
-            <button type="button" id="btn-sync-now" class="icon-pill" title="Sincronizar ahora">🔄</button>
+            <button type="button" id="btn-sync-now" class="icon-pill superadmin-only" title="Sincronizar ahora">🔄</button>
             <button type="button" id="btn-beta-quick" class="beta-pill" title="Comentarios y sugerencias de Marcha Blanca">
               <span>🧪</span>
               <span class="hide-xs" data-i18n="betaShort">Sugerir</span>
@@ -152,10 +158,10 @@
           </div>
         </header>
 
-        <!-- Persistent Critical Alert Strip (Areneros, Perros, Orina) -->
+        <!-- Persistent Critical Alert Strip -->
         <div id="critical-alert-bar" class="critical-bar hidden"></div>
 
-        <!-- Sticky Contextual Filter Bar (Date Navigator, Admin View Others, Section Filters) -->
+        <!-- Sticky Contextual Filter Bar -->
         <div id="sticky-context-bar" class="sticky-context-bar"></div>
       </div>
 
@@ -166,7 +172,7 @@
       <main id="view-container" class="view-container"></main>
     </div>
 
-    <!-- Mobile Bottom Navigation (6 crisp tabs) -->
+    <!-- Mobile Bottom Navigation -->
     <nav class="bottom-nav" id="mobile-nav" aria-label="Navegación móvil">
       <button type="button" class="bnav-item active" data-view="today">
         <span>✅</span><small data-i18n="navToday">Hoy</small>
