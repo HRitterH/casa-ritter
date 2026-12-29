@@ -10,17 +10,45 @@
  * 13) Notificaciones internas + respaldo  14) Foto de perfil subida por usuario
  */
 (function () {
-  const FIXED_UID_KEY = 'casa_ritter_fixed_uid_v2';
+  const FIXED_UID_KEY = 'casa_ritter_fixed_uid_v3';
   let state = window.CASA_SYNC.loadLocal();
   let currentUserId = localStorage.getItem(FIXED_UID_KEY) || null;
   let currentView = 'today';
   let selectedDate = window.CASA_DATA.toDateKey(new Date());
-  let adminShowOthers = false; // Observación #3 y #4: SIEMPRE apagado por defecto
+  let adminShowOthers = false;
   let adminInspectUser = 'all';
-  let petsFilter = 'all'; // all | dogs | cats
+  let petsFilter = 'all';
+  let selectedHistoryWeek = '';
   let pendingLoginUser = null;
   let waLangOverrides = {};
   let syncTimer = null;
+
+  const THEME_LIST = [
+    { id: 'bosque', label: '🌿 Bosque Cálido', color: '#154739' },
+    { id: 'azul_gris', label: '🌊 Azul y Gris', color: '#1E446D' },
+    { id: 'rosa', label: '🌸 Tonos Rosados', color: '#A83B67' },
+    { id: 'lavanda', label: '💜 Lavanda y Cielo', color: '#54428E' },
+    { id: 'terracota', label: '☀️ Sol y Terracota', color: '#9E472A' }
+  ];
+
+  function applyUserTheme(themeId) {
+    const valid = THEME_LIST.find((x) => x.id === themeId) || THEME_LIST[0];
+    document.documentElement.setAttribute('data-theme', valid.id);
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', valid.color);
+    const sel = document.getElementById('topbar-theme-select');
+    if (sel) sel.value = valid.id;
+  }
+
+  function sortTasksDoneBottom(tasks, bucket) {
+    const pending = [];
+    const completed = [];
+    tasks.forEach((t) => {
+      if (bucket[t.id] && bucket[t.id].done) completed.push(t);
+      else pending.push(t);
+    });
+    return pending.concat(completed);
+  }
 
   window.APP_LANG = localStorage.getItem('casa_ritter_lang') || 'es';
 
@@ -270,15 +298,28 @@
     document.getElementById('topbar-username').textContent = user.name;
 
     const adminVisible = isAdmin(user);
+    const superVisible = isSuperAdmin(user);
     document.querySelectorAll('.admin-only').forEach((el) => {
       el.classList.toggle('hidden', !adminVisible);
+    });
+    document.querySelectorAll('.superadmin-only').forEach((el) => {
+      el.classList.toggle('hidden', !superVisible);
     });
     if (!adminVisible) {
       adminShowOthers = false;
       if (currentView === 'admin' || currentView === 'whatsapp') currentView = 'today';
     }
 
+    // Aplicar idioma y paleta de color preferida del usuario
+    if (user.lang) window.APP_LANG = user.lang;
+    applyUserTheme(user.theme || 'bosque');
+
     renderApp();
+
+    // Onboarding obligatorio la primera vez que ingresa cada usuario
+    if (!user.onboarded) {
+      setTimeout(() => openOnboardingModal(), 120);
+    }
   }
 
   /* ---------- Sticky Header, Critical Alerts & Contextual Filters (Obs. #4, #6, #7, #13) ---------- */
@@ -494,11 +535,11 @@
     const mySt = stats.byUser[user.id] || { weekPoints: 0, weekPct: 100, streak: 0, rank: '-' };
 
     const allDayTasks = window.CASA_DATA.getTasksForDate(state, selectedDate);
-    const visibleTasks = filterTasksByPrivacy(allDayTasks, user);
     const bucket = state.completions[selectedDate] || {};
-    const myDayTasks = allDayTasks.filter((t) => t.assignee === user.id);
+    const visibleTasks = sortTasksDoneBottom(filterTasksByPrivacy(allDayTasks, user), bucket);
+    const myDayTasks = allDayTasks.filter((t) => t.assignee === user.id && !t.isVoluntary);
     const myDayDone = myDayTasks.filter((t) => bucket[t.id] && bucket[t.id].done).length;
-    const myDayPct = myDayTasks.length ? Math.round((myDayDone / myDayTasks.length) * 100) : 100;
+    const myDayPct = myDayTasks.length ? Math.round((myDayDone / myDayTasks.length) * 100) : 0;
 
     // Overdue tasks for this user (Obs. #5)
     const overdue = window.CASA_DATA.getOverdueTasksForUser(state, user.id, todayKey);
@@ -587,14 +628,17 @@
           <div class="kpi-sub">${mySt.canClaimWeeklyTicket ? '🎉 ¡Reclama 1 ahora!' : (window.APP_LANG === 'es' ? '100% sem. = 1 Ticket' : '100% wk = 1 Ticket')}</div>
         </article>
 
-        <!-- Main Tasks List (Privacy filtered!) -->
+        <!-- Main Tasks List (Privacy filtered + Done moves to bottom + Voluntary +25 pts) -->
         <section class="card span-8">
           <div class="section-head">
             <div>
               <h3 class="section-title">✅ ${adminShowOthers && isAdmin(user) ? (window.APP_LANG === 'en' ? 'Admin View: Household Tasks' : 'Vista Admin: Tareas de Otros') : window.t('myTasksTitle')}</h3>
               <p class="section-sub">${dateBadge} · ${selectedDate}</p>
             </div>
-            <span class="tag-pill rule">${visibleTasks.length} ${window.APP_LANG === 'en' ? 'items' : 'actividades'}</span>
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <button type="button" id="btn-add-voluntary" class="btn-gold" style="padding:6px 12px;font-size:12px;">${window.t('voluntaryBtn')}</button>
+              <span class="tag-pill rule">${visibleTasks.length} ${window.APP_LANG === 'en' ? 'items' : 'actividades'}</span>
+            </div>
           </div>
 
           <div class="task-list">
@@ -669,6 +713,7 @@
 
     document.getElementById('kpi-tickets-card')?.addEventListener('click', () => switchView('ranking'));
     document.getElementById('btn-goto-pets-card')?.addEventListener('click', () => switchView('pets'));
+    document.getElementById('btn-add-voluntary')?.addEventListener('click', () => openVoluntaryTaskModal(selectedDate));
     bindBetaFeedbackCard(container, user);
 
     document.getElementById('quick-shift-toggle')?.addEventListener('change', async (e) => {
@@ -741,7 +786,7 @@
           <div class="task-title">${task.icon || '•'} ${esc(title)}</div>
           <div class="task-meta">
             <span class="tag-pill">${owner ? `${owner.avatar} ${esc(owner.name)}` : esc(task.assignee)}</span>
-            <span class="tag-pill rule">${window.t('rulePrefix')} #${task.ruleNum}</span>
+            <span class="tag-pill rule">${task.isVoluntary ? '🙋 Voluntaria' : `${window.t('rulePrefix')} #${task.ruleNum}`}</span>
             ${task.critical && !done ? `<span class="tag-pill crit">🚨 ${window.t('criticalTag')}</span>` : ''}
             ${task.delegated ? `<span class="tag-pill relevo">✈️ ${window.t('delegatedTag')}</span>` : ''}
             ${task.acceptedDelegation ? `<span class="tag-pill relevo">🤝 ${window.APP_LANG === 'en' ? 'Accepted cover' : 'Relevo aceptado'}</span>` : ''}
@@ -829,9 +874,10 @@
     const todayKey = window.CASA_DATA.toDateKey(new Date());
     const allTasks = window.CASA_DATA.getTasksForDate(state, selectedDate);
     const bucket = state.completions[selectedDate] || {};
-    const dogTasks = allTasks.filter((t) => t.petType === 'dogs');
-    const catTasks = allTasks.filter((t) => t.petType === 'cats');
+    const dogTasks = sortTasksDoneBottom(allTasks.filter((t) => t.petType === 'dogs'), bucket);
+    const catTasks = sortTasksDoneBottom(allTasks.filter((t) => t.petType === 'cats'), bucket);
     const openCatAlerts = (state.incidents || []).filter((i) => i.type === 'orina_gato' && !i.resolved);
+    const startDate = (state.config && state.config.startDate) || window.CASA_DATA.START_DATE_OFFICIAL;
 
     const walkIdx = window.CASA_DATA.computeDogWalkIndex(state, todayKey);
     const dayNum = window.CASA_DATA.dayNumberEpoch(selectedDate);
@@ -839,10 +885,11 @@
     const catioTmrwWho = (dayNum + 1) % 2 === 0 ? 'Carolina' : 'Josefa';
     const recentNotes = (state.petNotes || []).slice(-5).reverse();
 
-    // Historial 7 días mascotas (agrupado limpio 3/3 para comidas y areneros)
+    // Historial 7 días mascotas (respeta startDate 29/12 -> fechas previas muestran —)
     const last7 = [];
     for (let i = 6; i >= 0; i--) last7.push(window.CASA_DATA.addDays(todayKey, -i));
     const countGroup = (dk, ids) => {
+      if (dk < startDate) return '<span style="color:var(--ink-muted)">—</span>';
       const b = state.completions[dk] || {};
       const done = ids.filter((id) => b[id] && b[id].done).length;
       if (done === ids.length) return `<span style="color:var(--ok);font-weight:800;">${done}/${ids.length} ✅</span>`;
@@ -957,6 +1004,7 @@
                 <tr>
                   <td>🦮 Paseo Matte &amp; Kal-El</td>
                   ${last7.map((dk) => {
+                    if (dk < startDate) return '<td style="color:var(--ink-muted)">—</td>';
                     const done = !!(state.completions[dk] && state.completions[dk].dogs_walk?.done);
                     return `<td>${done ? '✅' : (dk === todayKey ? '⏳' : '⚠️')}</td>`;
                   }).join('')}
@@ -964,6 +1012,7 @@
                 <tr>
                   <td>🌱 Patio Perros (cada 2 días)</td>
                   ${last7.map((dk) => {
+                    if (dk < startDate) return '<td style="color:var(--ink-muted)">—</td>';
                     const exists = window.CASA_DATA.getTasksForDate(state, dk).some((t) => t.id === 'dogs_yard');
                     if (!exists) return '<td style="color:var(--ink-muted)">—</td>';
                     const done = !!(state.completions[dk] && state.completions[dk].dogs_yard?.done);
@@ -973,6 +1022,39 @@
               </tbody>
             </table>
           </div>
+        </section>
+
+        <!-- Ranking Histórico Semanal (Reseteo Lunes 08:00 hrs) -->
+        <section class="card span-12">
+          <div class="section-head">
+            <div>
+              <h3 class="section-title">${window.t('historicalRankingTitle')}</h3>
+              <p class="section-sub">${window.t('resetNotice')}</p>
+            </div>
+            ${histList.length ? `
+              <select id="hist-week-select" class="select-field" style="width:auto;">
+                ${histList.map((h) => `<option value="${h.weekKey}" ${selectedHist && selectedHist.weekKey === h.weekKey ? 'selected' : ''}>📅 ${esc(h.periodLabel)}</option>`).join('')}
+              </select>
+            ` : ''}
+          </div>
+          ${selectedHist ? `
+            <div style="overflow-x:auto;">
+              <table class="rank-table">
+                <thead><tr><th>#</th><th>${window.t('memberCol')}</th><th>${window.t('doneCol')}</th><th>${window.t('ptsCol')}</th><th>${window.t('weekPctCol')}</th></tr></thead>
+                <tbody>
+                  ${(selectedHist.ranking || []).map((r) => `
+                    <tr>
+                      <td><strong>#${r.rank}</strong></td>
+                      <td>${r.avatar || ''} <strong>${esc(r.name)}</strong></td>
+                      <td class="tabular">${r.done}/${r.total}</td>
+                      <td class="tabular"><strong>${r.points} pts</strong></td>
+                      <td class="tabular">${r.pct}%</td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          ` : `<div class="empty-state">${window.t('historicalEmpty')}</div>`}
         </section>
       </div>
     `;
@@ -1010,8 +1092,8 @@
     const daysShort = window.t('daysShort');
     const daysFull = window.t('daysFull');
     const allTasks = window.CASA_DATA.getTasksForDate(state, selectedDate);
-    const visibleTasks = filterTasksByPrivacy(allTasks, user);
     const bucket = state.completions[selectedDate] || {};
+    const visibleTasks = sortTasksDoneBottom(filterTasksByPrivacy(allTasks, user), bucket);
     const todayDow = new Date().getDay();
 
     const laundryOrder = [1, 2, 3, 4, 5, 6, 0];
@@ -1108,15 +1190,18 @@
     const ranked = stats.ranked;
     const top3 = [ranked[1], ranked[0], ranked[2]].filter(Boolean);
     const myTickets = Number(user.tickets || 0);
-    const catalog = (state.rewardsCatalog || []).filter((r) => r.active !== false);
+    const catalog = (state.rewardsCatalog || []).filter((r) => r.active !== false).sort((a, b) => (a.cost || 1) - (b.cost || 1));
     const redemptions = isAdmin(user)
       ? (state.redemptions || [])
       : (state.redemptions || []).filter((r) => r.userId === user.id);
+    const histList = state.weeklyHistory || [];
+    if (!selectedHistoryWeek && histList.length) selectedHistoryWeek = histList[0].weekKey;
+    const selectedHist = histList.find((h) => h.weekKey === selectedHistoryWeek) || histList[0] || null;
 
     container.innerHTML = `
       <div class="bento-grid">
-        <!-- Premios por 100% Semanal & Tickets Canjeables (Obs. #9) -->
-        <section class="card span-12" style="background:linear-gradient(180deg,#FFFBF4,#FFFFFF);border-color:#EBC27A;">
+        <!-- Premios por 100% Semanal & Tickets Acumulables por Niveles -->
+        <section class="card span-12" style="background:linear-gradient(180deg,var(--gold-soft),#FFFFFF);border-color:var(--gold);">
           <div class="section-head">
             <div>
               <h2 class="section-title">${window.t('ticketsTitle')}</h2>
@@ -1125,30 +1210,36 @@
             <div class="ticket-wallet">🎟️ ${window.t('myTicketsWallet')}: <span class="tabular">${myTickets}</span></div>
           </div>
 
+          <div style="margin-bottom:10px;padding:10px 13px;border-radius:14px;background:var(--surface);border:1px solid var(--border);font-size:12.5px;font-weight:700;color:var(--brand);text-align:center;">
+            ${window.t('ticketsSaveHint')}
+          </div>
+
           <div style="margin-bottom:14px;padding:12px 14px;border-radius:16px;background:var(--bg);border:1px solid var(--border);">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap;">
               <span style="font-size:13px;font-weight:700;">${window.t('progressTo100')} <strong>${mySt.weekPct}%</strong></span>
               ${mySt.canClaimWeeklyTicket
                 ? `<button type="button" id="btn-claim-ticket" class="btn-gold">${window.t('claimTicketBtn')}</button>`
-                : `<span class="tag-pill">${mySt.weekPct === 100 ? '✅ Ticket de esta semana ya reclamado' : `Falta ${100 - mySt.weekPct}% para 1 Ticket`}</span>`}
+                : `<span class="tag-pill">${mySt.weekPct === 100 && mySt.weekTotal > 0 ? '✅ Ticket de esta semana ya reclamado' : `Falta ${100 - mySt.weekPct}% para 1 Ticket`}</span>`}
             </div>
             <div class="progress-track light"><div class="progress-fill brand" style="width:${mySt.weekPct}%"></div></div>
           </div>
 
-          <h3 style="font-size:14.5px;margin-bottom:10px;color:var(--brand);">🎁 ${window.t('redeemCatalog')}</h3>
+          <h3 style="font-size:14.5px;margin-bottom:10px;color:var(--brand);text-align:center;">🎁 ${window.t('redeemCatalog')}</h3>
           <div class="reward-grid">
-            ${catalog.map((rw) => `
-              <div class="reward-card">
-                <div>
-                  <div style="font-size:26px;margin-bottom:4px;">${rw.icon || '🎟️'}</div>
+            ${catalog.map((rw) => {
+              const cost = Number(rw.cost || 1);
+              return `
+                <div class="reward-card">
+                  <span class="reward-tier-pill">${esc(rw.tier || (cost > 1 ? `Mejora · ${cost} 🎟️` : 'Básico · 1 🎟️'))}</span>
+                  <div style="font-size:30px;">${rw.icon || '🎟️'}</div>
                   <strong style="font-size:14px;display:block;">${esc(window.APP_LANG === 'en' ? (rw.titleEn || rw.titleEs) : rw.titleEs)}</strong>
-                  <small style="color:var(--ink-soft);">Costo: ${rw.cost || 1} Ticket</small>
+                  <small style="color:var(--ink-soft);font-weight:700;">${cost} ${cost === 1 ? 'Ticket 🎟️' : 'Tickets 🎟️'}</small>
+                  <button type="button" class="${myTickets >= cost ? 'btn-primary' : 'btn-secondary'}" style="width:100%;" data-redeem-rw="${rw.id}" ${myTickets < cost ? 'disabled style="opacity:0.55;cursor:not-allowed;width:100%;"' : ''}>
+                    🎟️ ${window.t('redeemBtn')}
+                  </button>
                 </div>
-                <button type="button" class="${myTickets >= (rw.cost || 1) ? 'btn-primary' : 'btn-secondary'}" data-redeem-rw="${rw.id}" ${myTickets < (rw.cost || 1) ? 'disabled style="opacity:0.55;cursor:not-allowed;"' : ''}>
-                  🎟️ ${window.t('redeemBtn')}
-                </button>
-              </div>
-            `).join('')}
+              `;
+            }).join('')}
           </div>
 
           ${redemptions.length ? `
@@ -1182,7 +1273,7 @@
         <!-- Podio y Gráficos -->
         <section class="card span-5">
           <h2 class="section-title">🏆 ${window.t('weeklyPodium')}</h2>
-          <p class="section-sub">${stats.weekDates[0]} → ${stats.weekDates[6]}</p>
+          <p class="section-sub">${stats.weekDates[0]} → ${stats.weekDates[6]} · ${window.t('resetNotice')}</p>
           <div class="podium-grid">
             ${top3.map((st) => {
               const isFirst = st.rank === 1;
@@ -1259,6 +1350,39 @@
             </table>
           </div>
         </section>
+
+        <!-- Ranking Histórico Semanal (Reseteo Lunes 08:00 hrs) -->
+        <section class="card span-12">
+          <div class="section-head">
+            <div>
+              <h3 class="section-title">${window.t('historicalRankingTitle')}</h3>
+              <p class="section-sub">${window.t('resetNotice')}</p>
+            </div>
+            ${histList.length ? `
+              <select id="hist-week-select" class="select-field" style="width:auto;">
+                ${histList.map((h) => `<option value="${h.weekKey}" ${selectedHist && selectedHist.weekKey === h.weekKey ? 'selected' : ''}>📅 ${esc(h.periodLabel)}</option>`).join('')}
+              </select>
+            ` : ''}
+          </div>
+          ${selectedHist ? `
+            <div style="overflow-x:auto;">
+              <table class="rank-table">
+                <thead><tr><th>#</th><th>${window.t('memberCol')}</th><th>${window.t('doneCol')}</th><th>${window.t('ptsCol')}</th><th>${window.t('weekPctCol')}</th></tr></thead>
+                <tbody>
+                  ${(selectedHist.ranking || []).map((r) => `
+                    <tr>
+                      <td><strong>#${r.rank}</strong></td>
+                      <td>${r.avatar || ''} <strong>${esc(r.name)}</strong></td>
+                      <td class="tabular">${r.done}/${r.total}</td>
+                      <td class="tabular"><strong>${r.points} pts</strong></td>
+                      <td class="tabular">${r.pct}%</td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          ` : `<div class="empty-state">${window.t('historicalEmpty')}</div>`}
+        </section>
       </div>
     `;
 
@@ -1305,6 +1429,11 @@
       });
     });
 
+    document.getElementById('hist-week-select')?.addEventListener('change', (e) => {
+      selectedHistoryWeek = e.target.value;
+      renderRankingView(container);
+    });
+
     setTimeout(() => window.CASA_CHARTS.renderRankingCharts(stats), 20);
   }
 
@@ -1328,7 +1457,10 @@
           <p class="section-sub" style="margin-bottom:12px;">${window.t('shoppingSub')}</p>
 
           <form id="shopping-form" style="display:flex;flex-direction:column;gap:8px;margin-bottom:14px;">
-            <input id="shop-text" class="input-field" placeholder="${esc(window.t('addShoppingPlaceholder'))}" required />
+            <div class="form-row cols-2">
+              <input id="shop-text" class="input-field" placeholder="${esc(window.t('addShoppingPlaceholder'))}" required />
+              <input id="shop-qty" class="input-field" placeholder="${esc(window.t('shopQtyPlaceholder'))}" />
+            </div>
             <div style="display:flex;gap:8px;">
               <select id="shop-cat" class="select-field">
                 ${cats.map((c) => `<option value="${esc(c)}">${esc(c)}</option>`).join('')}
@@ -1346,7 +1478,7 @@
               return `
                 <div class="task-item ${isBought ? 'done' : ''}">
                   <div class="task-body">
-                    <div class="task-title">${esc(it.text)}</div>
+                    <div class="task-title">${esc(it.text)} ${it.quantity ? `<span class="tag-pill rule">📦 ${esc(it.quantity)}</span>` : ''}</div>
                     <div class="task-meta">
                       ${statusBadge(it.status)}
                       <span class="tag-pill">${esc(it.category)}</span>
@@ -1356,7 +1488,10 @@
                   <div style="display:flex;flex-direction:column;gap:5px;align-items:flex-end;">
                     ${(adminFlag && isProposed) ? `<button type="button" class="btn-primary" style="padding:5px 10px;font-size:11.5px;" data-approve-shop="${it.id}">${window.t('approveShopBtn')}</button>` : ''}
                     ${(adminFlag && isApproved) ? `<button type="button" class="btn-gold" style="padding:5px 10px;font-size:11.5px;" data-buy-shop="${it.id}">${window.t('buyShopBtn')}</button>` : ''}
-                    ${(adminFlag || it.addedBy === user.id) ? `<button type="button" class="btn-ghost-sm" data-del-shop="${it.id}" title="Eliminar">✕</button>` : ''}
+                    <div style="display:flex;gap:4px;">
+                      ${!isBought ? `<button type="button" class="btn-ghost-sm" data-edit-shop="${it.id}" title="Editar cantidad o descripción">✏️</button>` : ''}
+                      ${(adminFlag || it.addedBy === user.id) ? `<button type="button" class="btn-ghost-sm" data-del-shop="${it.id}" title="Eliminar">✕</button>` : ''}
+                    </div>
                   </div>
                 </div>
               `;
@@ -1447,11 +1582,13 @@
     document.getElementById('shopping-form').addEventListener('submit', async (e) => {
       e.preventDefault();
       const text = document.getElementById('shop-text').value.trim();
+      const quantity = document.getElementById('shop-qty').value.trim();
       const category = document.getElementById('shop-cat').value;
       if (!text) return;
       state.shopping.unshift({
         id: 'sh-' + Date.now(),
         text,
+        quantity,
         category,
         addedBy: user.id,
         status: adminFlag ? 'aprobado' : 'propuesto',
@@ -1460,6 +1597,10 @@
       });
       await persist(false);
       renderApp();
+    });
+
+    container.querySelectorAll('[data-edit-shop]').forEach((btn) => {
+      btn.addEventListener('click', () => openEditShoppingModal(btn.dataset.editShop));
     });
 
     container.querySelectorAll('[data-approve-shop]').forEach((btn) => {
@@ -1763,19 +1904,22 @@
           </div>
         </section>
 
-        <!-- Sincronización Google Sheets -->
-        <section class="card span-6">
-          <h3 class="section-title" style="margin-bottom:8px;">☁️ ${window.t('syncConfigTitle')}</h3>
-          <input id="adm-api-url" class="input-field" value="${esc(apiUrl)}" placeholder="https://script.google.com/macros/s/.../exec" style="margin-bottom:10px;" />
-          <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
-            <button type="button" id="adm-save-sync" class="btn-primary">🔗 ${window.t('syncSaveBtn')}</button>
-            <button type="button" id="adm-copy-magic" class="btn-secondary">✨ ${window.t('copyMagicLinkBtn')}</button>
-          </div>
-          <div style="display:flex;flex-wrap:wrap;gap:8px;padding-top:10px;border-top:1px solid var(--border);">
-            <button type="button" id="adm-export-json" class="btn-secondary">⬇️ ${window.t('exportJsonBtn')}</button>
-            ${superFlag ? `<button type="button" id="adm-reset-clean" class="btn-danger">🧹 ${window.t('resetDemoBtn')}</button>` : ''}
-          </div>
-        </section>
+        <!-- Sincronización Google Sheets / Excel (EXCLUSIVO HELMUT SUPER-ADMIN) -->
+        ${superFlag ? `
+          <section class="card span-6">
+            <h3 class="section-title" style="margin-bottom:8px;">☁️ ${window.t('syncConfigTitle')}</h3>
+            <p class="section-sub" style="margin-bottom:10px;">Solo visible para Helmut (Super-Admin).</p>
+            <input id="adm-api-url" class="input-field" value="${esc(apiUrl)}" placeholder="https://script.google.com/macros/s/.../exec" style="margin-bottom:10px;" />
+            <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
+              <button type="button" id="adm-save-sync" class="btn-primary">🔗 ${window.t('syncSaveBtn')}</button>
+              <button type="button" id="adm-copy-magic" class="btn-secondary">✨ ${window.t('copyMagicLinkBtn')}</button>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:8px;padding-top:10px;border-top:1px solid var(--border);">
+              <button type="button" id="adm-export-json" class="btn-secondary">⬇️ ${window.t('exportJsonBtn')}</button>
+              <button type="button" id="adm-reset-clean" class="btn-danger">🧹 ${window.t('resetDemoBtn')}</button>
+            </div>
+          </section>
+        ` : ''}
 
         <!-- Días de Lavado (#19) -->
         <section class="card span-6">
@@ -1942,7 +2086,7 @@
       renderAdminView(container);
     });
 
-    document.getElementById('adm-save-sync').addEventListener('click', async () => {
+    document.getElementById('adm-save-sync')?.addEventListener('click', async () => {
       const url = document.getElementById('adm-api-url').value.trim();
       state.config.sheetApiUrl = url;
       window.CASA_SYNC.saveApiUrl(url);
@@ -1952,11 +2096,11 @@
       else showToast('⚠️ Verifica que el Apps Script esté publicado como "Cualquier persona".');
     });
 
-    document.getElementById('adm-copy-magic').addEventListener('click', () => {
+    document.getElementById('adm-copy-magic')?.addEventListener('click', () => {
       copyText(window.CASA_SYNC.buildMagicLink(document.getElementById('adm-api-url').value.trim()));
     });
 
-    document.getElementById('adm-export-json').addEventListener('click', () => {
+    document.getElementById('adm-export-json')?.addEventListener('click', () => {
       const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
@@ -1965,11 +2109,11 @@
     });
 
     document.getElementById('adm-reset-clean')?.addEventListener('click', async () => {
-      if (!confirm(window.APP_LANG === 'es' ? '¿Limpiar historial demo y comenzar desde cero hoy?' : 'Clear demo history and start clean today?')) return;
+      if (!confirm(window.APP_LANG === 'es' ? '¿Reiniciar semana a 0 puntos manteniendo usuarios y configuración?' : 'Reset points to 0 keeping users & config?')) return;
       const keepConfig = { ...state.config };
-      const keepUsers = state.users.map((u) => ({ ...u }));
+      const keepUsers = state.users.map((u) => ({ ...u, tickets: 0, claimedWeeks: [] }));
       const keepRewards = state.rewardsCatalog.map((r) => ({ ...r }));
-      state = window.CASA_DATA.createDefaultState(false);
+      state = window.CASA_DATA.createDefaultState();
       state.config = keepConfig;
       state.users = keepUsers;
       state.rewardsCatalog = keepRewards;
@@ -2009,20 +2153,49 @@
         <small style="color:var(--ink-muted);max-width:340px;">${window.t('photoHint')}</small>
       </div>
 
-      <div style="padding:12px;border-radius:15px;background:var(--bg);border:1px solid var(--border);margin-bottom:16px;font-size:13px;">
-        <div><strong>🛏️ Espacio:</strong> ${esc(window.APP_LANG === 'en' ? user.roomEn : user.roomEs)}</div>
-        <div><strong>🧺 Lavado fijo:</strong> ${window.t('daysFull')[Number(user.laundryDay)]}</div>
+      <div style="display:flex;flex-direction:column;gap:10px;padding:12px;border-radius:16px;background:var(--bg);border:1px solid var(--border);margin-bottom:14px;font-size:13px;">
+        <div><strong>🛏️ Espacio:</strong> ${esc(window.APP_LANG === 'en' ? user.roomEn : user.roomEs)} · <strong>🧺 Lavado:</strong> ${window.t('daysFull')[Number(user.laundryDay)]}</div>
+        <div class="form-row cols-2">
+          <div>
+            <label style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">${window.t('langPrefLabel')}</label>
+            <select id="prof-lang" class="select-field">
+              <option value="es" ${user.lang === 'es' ? 'selected' : ''}>🇪🇸 Español</option>
+              <option value="en" ${user.lang === 'en' ? 'selected' : ''}>🇬🇧 English</option>
+            </select>
+          </div>
+          <div>
+            <label style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">${window.t('themeLabel')}</label>
+            <select id="prof-theme" class="select-field">
+              ${THEME_LIST.map((th) => `<option value="${th.id}" ${(user.theme || 'bosque') === th.id ? 'selected' : ''}>${th.label}</option>`).join('')}
+            </select>
+          </div>
+        </div>
+        <div>
+          <label style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">📱 WhatsApp</label>
+          <input id="prof-phone" class="input-field" value="${esc(user.phone)}" placeholder="+56 9 1234 5678" />
+        </div>
       </div>
 
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding-top:12px;border-top:1px solid var(--border);">
         <button type="button" id="btn-logout-fixed" class="btn-secondary">🚪 ${window.t('logoutBtn')}</button>
-        <button type="button" id="m-ok" class="btn-primary">Listo</button>
+        <button type="button" id="m-ok" class="btn-primary">💾 Guardar</button>
       </div>
     `;
     document.getElementById('modal-backdrop').classList.remove('hidden');
 
     document.getElementById('m-close').addEventListener('click', closeModal);
-    document.getElementById('m-ok').addEventListener('click', closeModal);
+    document.getElementById('prof-theme').addEventListener('change', (e) => applyUserTheme(e.target.value));
+    document.getElementById('m-ok').addEventListener('click', async () => {
+      user.lang = document.getElementById('prof-lang').value;
+      user.theme = document.getElementById('prof-theme').value;
+      user.phone = document.getElementById('prof-phone').value.trim();
+      window.APP_LANG = user.lang;
+      localStorage.setItem('casa_ritter_lang', user.lang);
+      applyUserTheme(user.theme);
+      closeModal();
+      await persist(false);
+      renderApp();
+    });
 
     document.getElementById('profile-photo-input').addEventListener('change', async (e) => {
       const file = e.target.files && e.target.files[0];
@@ -2143,6 +2316,176 @@
     document.getElementById('m-close').addEventListener('click', closeModal);
     card.querySelectorAll('[data-jump]').forEach((b) => {
       b.addEventListener('click', () => { closeModal(); switchView(b.dataset.jump); });
+    });
+  }
+
+  /* ---------- Modal Onboarding Inicial (Datos + Idioma + Paleta de Colores) ---------- */
+  function openOnboardingModal() {
+    const user = getUser(currentUserId);
+    if (!user) return;
+    const card = document.getElementById('modal-card');
+    card.innerHTML = `
+      <div class="text-center" style="margin-bottom:14px;">
+        <div style="display:flex;justify-content:center;margin-bottom:8px;">${renderAvatarHtml(user, 'avatar-xl')}</div>
+        <h3 class="section-title" style="justify-content:center;">${window.t('onboardingTitle')}</h3>
+        <p class="section-sub">${window.t('onboardingSub')}</p>
+      </div>
+      <form id="onboarding-form" style="display:flex;flex-direction:column;gap:11px;">
+        <div>
+          <label style="display:block;font-size:12.5px;font-weight:700;margin-bottom:4px;">👤 ${window.APP_LANG === 'en' ? 'Your display name' : 'Tu nombre'}</label>
+          <input id="ob-name" class="input-field" value="${esc(user.name)}" required />
+        </div>
+        <div class="form-row cols-2">
+          <div>
+            <label style="display:block;font-size:12.5px;font-weight:700;margin-bottom:4px;">${window.t('langPrefLabel')}</label>
+            <select id="ob-lang" class="select-field">
+              <option value="es" ${user.lang === 'es' ? 'selected' : ''}>🇪🇸 Español</option>
+              <option value="en" ${user.lang === 'en' ? 'selected' : ''}>🇬🇧 English</option>
+            </select>
+          </div>
+          <div>
+            <label style="display:block;font-size:12.5px;font-weight:700;margin-bottom:4px;">${window.t('themeLabel')}</label>
+            <select id="ob-theme" class="select-field">
+              ${THEME_LIST.map((th) => `<option value="${th.id}" ${(user.theme || 'bosque') === th.id ? 'selected' : ''}>${th.label}</option>`).join('')}
+            </select>
+          </div>
+        </div>
+        <div>
+          <label style="display:block;font-size:12.5px;font-weight:700;margin-bottom:4px;">📱 WhatsApp (${window.APP_LANG === 'en' ? 'optional' : 'opcional'})</label>
+          <input id="ob-phone" class="input-field" value="${esc(user.phone)}" placeholder="+56 9 1234 5678" />
+        </div>
+        <label class="btn-secondary" style="cursor:pointer;width:100%;">
+          ${window.t('uploadPhotoBtn')} (${window.APP_LANG === 'en' ? 'optional' : 'opcional'})
+          <input type="file" id="ob-photo" accept="image/*" style="display:none;" />
+        </label>
+        <button type="submit" class="btn-primary" style="width:100%;padding:12px;font-size:14.5px;">🚀 ${window.APP_LANG === 'en' ? 'Save & Start!' : '¡Guardar y Comenzar!'}</button>
+      </form>
+    `;
+    document.getElementById('modal-backdrop').classList.remove('hidden');
+
+    document.getElementById('ob-theme').addEventListener('change', (e) => applyUserTheme(e.target.value));
+    document.getElementById('ob-lang').addEventListener('change', (e) => {
+      user.lang = e.target.value;
+      window.APP_LANG = user.lang;
+      localStorage.setItem('casa_ritter_lang', user.lang);
+      openOnboardingModal();
+    });
+    document.getElementById('ob-photo').addEventListener('change', async (e) => {
+      const f = e.target.files && e.target.files[0];
+      if (!f) return;
+      try {
+        user.photo = await compressProfileImage(f);
+        openOnboardingModal();
+      } catch (err) {}
+    });
+    document.getElementById('onboarding-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      user.name = document.getElementById('ob-name').value.trim() || user.name;
+      user.lang = document.getElementById('ob-lang').value;
+      user.theme = document.getElementById('ob-theme').value;
+      user.phone = document.getElementById('ob-phone').value.trim();
+      user.onboarded = true;
+      window.APP_LANG = user.lang;
+      localStorage.setItem('casa_ritter_lang', user.lang);
+      applyUserTheme(user.theme);
+      closeModal();
+      await persist(true);
+      showToast(`✨ ¡Bienvenido/a, ${user.name}!`);
+      enterApp();
+    });
+  }
+
+  /* ---------- Modal Actividad Voluntaria (+25 pts) ---------- */
+  function openVoluntaryTaskModal(dateKey) {
+    const user = getUser(currentUserId);
+    const volPts = state.points.voluntary || 25;
+    const card = document.getElementById('modal-card');
+    card.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <h3 class="section-title">${window.t('voluntaryTitle')}</h3>
+        <button type="button" id="m-close" class="btn-ghost-sm">✕</button>
+      </div>
+      <p class="section-sub" style="margin-bottom:12px;">${window.t('voluntarySub')}</p>
+      <form id="vol-form" style="display:flex;flex-direction:column;gap:10px;">
+        <input id="vol-text" class="input-field" placeholder="${esc(window.t('voluntaryPlaceholder'))}" required />
+        <div style="display:flex;justify-content:flex-end;gap:8px;">
+          <button type="button" id="m-cancel" class="btn-secondary">${window.APP_LANG === 'en' ? 'Cancel' : 'Cancelar'}</button>
+          <button type="submit" class="btn-gold">🙋 +${volPts} pts</button>
+        </div>
+      </form>
+    `;
+    document.getElementById('modal-backdrop').classList.remove('hidden');
+    document.getElementById('m-close').addEventListener('click', closeModal);
+    document.getElementById('m-cancel').addEventListener('click', closeModal);
+    document.getElementById('vol-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const title = document.getElementById('vol-text').value.trim();
+      if (!title) return;
+      const key = 'vol_' + Date.now();
+      state.completions[dateKey] = state.completions[dateKey] || {};
+      state.completions[dateKey][key] = {
+        done: true,
+        taskId: key,
+        title,
+        titleEn: title,
+        completedBy: user.id,
+        points: volPts,
+        weekKey: window.CASA_DATA.getWeekStartKey(dateKey),
+        completedAt: new Date().toISOString()
+      };
+      closeModal();
+      burstConfetti();
+      showToast(`🙋 ¡Actividad voluntaria registrada! +${volPts} ${window.t('pointsEarned')}`);
+      await persist(true);
+      renderApp();
+    });
+  }
+
+  /* ---------- Modal Editar Ítem Lista de Compras (Cantidad y Descripción) ---------- */
+  function openEditShoppingModal(itemId) {
+    const it = (state.shopping || []).find((x) => x.id === itemId);
+    if (!it) return;
+    const cats = window.t('catOptions');
+    const card = document.getElementById('modal-card');
+    card.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <h3 class="section-title">${window.t('editShopTitle')}</h3>
+        <button type="button" id="m-close" class="btn-ghost-sm">✕</button>
+      </div>
+      <form id="edit-shop-form" style="display:flex;flex-direction:column;gap:10px;">
+        <div>
+          <label style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">Descripción</label>
+          <input id="es-text" class="input-field" value="${esc(it.text)}" required />
+        </div>
+        <div class="form-row cols-2">
+          <div>
+            <label style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">Cantidad</label>
+            <input id="es-qty" class="input-field" value="${esc(it.quantity || '')}" placeholder="${esc(window.t('shopQtyPlaceholder'))}" />
+          </div>
+          <div>
+            <label style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">Categoría</label>
+            <select id="es-cat" class="select-field">
+              ${cats.map((c) => `<option value="${esc(c)}" ${it.category === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}
+            </select>
+          </div>
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:4px;">
+          <button type="button" id="m-cancel" class="btn-secondary">${window.APP_LANG === 'en' ? 'Cancel' : 'Cancelar'}</button>
+          <button type="submit" class="btn-primary">💾 Guardar cambios</button>
+        </div>
+      </form>
+    `;
+    document.getElementById('modal-backdrop').classList.remove('hidden');
+    document.getElementById('m-close').addEventListener('click', closeModal);
+    document.getElementById('m-cancel').addEventListener('click', closeModal);
+    document.getElementById('edit-shop-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      it.text = document.getElementById('es-text').value.trim() || it.text;
+      it.quantity = document.getElementById('es-qty').value.trim();
+      it.category = document.getElementById('es-cat').value;
+      closeModal();
+      await persist(false);
+      renderApp();
     });
   }
 
@@ -2459,11 +2802,23 @@
 
   /* ---------- Global Bindings & Boot ---------- */
   function bindGlobalEvents() {
+    document.getElementById('topbar-theme-select')?.addEventListener('change', async (e) => {
+      const themeId = e.target.value;
+      applyUserTheme(themeId);
+      const u = getUser(currentUserId);
+      if (u) {
+        u.theme = themeId;
+        await persist(true);
+      }
+    });
+
     document.querySelectorAll('.lang-btn[data-lang]').forEach((btn) => {
-      btn.addEventListener('click', () => {
+      btn.addEventListener('click', async () => {
         window.APP_LANG = btn.dataset.lang;
         localStorage.setItem('casa_ritter_lang', window.APP_LANG);
         localStorage.setItem('casa_ritter_lang_manual', '1');
+        const u = getUser(currentUserId);
+        if (u) { u.lang = window.APP_LANG; await persist(true); }
         if (currentUserId) renderApp();
         else renderLogin();
       });
