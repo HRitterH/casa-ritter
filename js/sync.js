@@ -3,8 +3,7 @@
  * Incluye migración automática v1 -> v2 y respaldo optimizado de avatares
  */
 (function () {
-  const STORAGE_KEY = 'casa_ritter_state_v2';
-  const LEGACY_KEY = 'casa_ritter_state_v1';
+  const STORAGE_KEY = 'casa_ritter_state_v3';
   const API_URL_KEY = 'casa_ritter_api_url_v1';
 
   let syncStatus = 'local';
@@ -38,18 +37,19 @@
 
   function loadLocal() {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_KEY);
+      const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const parsed = window.CASA_DATA.migrateState(JSON.parse(raw));
         const magicUrl = getApiUrl(parsed);
         if (magicUrl) parsed.config.sheetApiUrl = magicUrl;
+        window.CASA_DATA.checkWeeklyReset(parsed, new Date());
         saveLocal(parsed);
         return parsed;
       }
     } catch (e) {
       console.warn('Error leyendo localStorage:', e);
     }
-    const fresh = window.CASA_DATA.createDefaultState(true);
+    const fresh = window.CASA_DATA.createDefaultState();
     const magicUrl = getApiUrl(fresh);
     if (magicUrl) fresh.config.sheetApiUrl = magicUrl;
     saveLocal(fresh);
